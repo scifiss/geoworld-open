@@ -169,3 +169,130 @@ sample for sample.
 
 After restarting, create the active model again (saved runs are not automatically
 restored). Existing run directories remain untouched by installation.
+
+# Advanced local research extension
+
+The new **Advanced research** sidebar and research chat action connect multiple
+methods in a single reviewed plan. This is a private, local experimental overlay
+for the public SDK; do not publish it as a production capability. Existing
+legacy modeling, poststack Kirchhoff imaging, AVO, interpretation and benchmarks
+remain available. Install SciPy in the same Python environment:
+
+```bash
+python -m pip install -e '.[demo,dev]' 'scipy>=1.10'
+python -m geoworld_open.local_assistant
+```
+
+Start Ollama (if desired) and open http://127.0.0.1:8503. Select **Advanced
+research > Full connected experiment > Prepare research example > Run approved
+task**. No LLM is required for this manual example. A research plan is always
+approved before execution, even if automatic execution of ordinary tasks is
+enabled. Individual manual research steps require an existing research model
+or an editable legacy model that can be resampled to a small isotropic 2-D grid.
+
+## Chat examples
+
+- "Create a stochastic 3D geological model with 48 x 12 x 40 cells (x,y,z),
+  20 m spacing, two faults and seed 17. Then perform prestack Kirchhoff
+  migration, RTM, LSRTM, prestack elastic inversion with UQ, crosswell tomography,
+  acoustic FWI, ML interpretation and generate a PDF report. Use a research plan."
+- "Build a stochastic 3D research model with three faults and seed 21."
+- "Use the active research model, compare prestack Kirchhoff migration with the
+  matched and smoothed heterogeneous graph traveltime models."
+- "Run acoustic RTM and LSRTM using 12 Hz and four CGLS iterations."
+- "Run prestack elastic contrast inversion with 3% RMS Gaussian noise and report
+  conditional posterior standard deviations."
+- "Run crosswell traveltime tomography and evaluate held-out ray-pair errors."
+- "Start acoustic FWI from the tomography estimate, with 12 Hz and two iterations.
+  Then run prestack migration using the FWI estimate and generate a PDF report."
+- "Interpret the active research state with the synthetic-trained fault and
+  facies classifiers, track horizons and make a PDF report."
+
+Research plan JSON example (use as an instruction to Ollama, not direct Python):
+```json
+{"action":"research","message":"Connected workflow","research":{"steps":[
+{"kind":"build3d","seed":17,"fault_count":2},
+{"kind":"prestack"},
+{"kind":"wave_imaging","iterations":3},
+{"kind":"elastic","noise":0.02},
+{"kind":"tomography"},
+{"kind":"fwi","iterations":3},
+{"kind":"interpret_ml"},
+{"kind":"report"}]}}
+```
+
+## Headless reproduction and refinement
+```bash
+python -m geoworld_open.local_assistant.research_demo --output runs/local_research --refine
+python -m pytest tests/test_local_assistant.py tests/test_local_applications.py tests/test_local_kirchhoff.py tests/test_local_research.py tests/test_open_core_boundary.py -q
+```
+The optional refinement creates a second verified run, starting FWI from
+tomographic Vp and migrating using the FWI estimate. Repeated FWI steps otherwise
+use the last accepted estimate. All synthetic truth and original models remain
+unchanged. No arbitrary file paths or code are accepted from the LLM.
+
+## Files introduced
+- research_model.py: bounded stochastic 3-D layered, folded, multi-fault
+  volumes with variable layer thickness, lenses and spatially correlated Vp,
+  Vs, density, porosity; all arrays ordered (z,y,x).
+- research_imaging.py: 16-direction weighted graph shortest paths through a
+  heterogeneous Vp, distinct source/receiver travel times, diffraction
+  scattering and direct prestack depth backprojection.
+- research_wave.py: constant-density 2-D acoustic FD pressure solver,
+  exact discrete Born tangent and reverse recurrence; RTM as Born adjoint,
+  CGLS LSRTM on controlled matched Born data, nonlinear crosswell FWI using
+  line search. Surface acquisition for RTM, crosswell for FWI. Initial velocity
+  can be explicit constant, truth-smoothed reference, or accepted FWI estimate;
+  FWI can also import the tomography estimate.
+- research_inversion.py: fixed-background linearized prestack angle reflectivity
+  with depth-sample wavelet convolution, separable damped SVD inverse and
+  conditional Gaussian posterior standard deviation; coarse straight-ray
+  crosswell tomography with regularized slowness and ray-pair holdout.
+- research_interpretation.py: balanced logistic fault-interface classifier
+  trained on five independent synthetic depth-convolved sections, elastic
+  property nearest-centroid facies classifier, dynamic-programming horizon
+  tracking using available prestack or LSRTM image.
+- research.py: typed bounded plans, method selection by declared goal, data
+  dependencies, self-evaluation, persistent research state, PDF report.
+- research_demo.py: complete reproducible headless demonstration.
+- app.py and local_agent.py: integrated plan approval, status, shared state,
+  verified local carry-over, figures, result ZIP and PDF download.
+
+Each run contains research_state.npz (numeric-only named arrays), PNG figures,
+receipt and local SHA-256 inventory. Use numpy.load(..., allow_pickle=False).
+Coordinates x_m/y_m/z_m and spacing_m are saved. Figure axes marked index are
+grid indices, not physical metres. Data and numerical limits are explicit
+in local-receipt.json. Research state is independent of the legacy editable
+GeoSpec model. Starting a new legacy model clears the current research pointer;
+starting a new research volume intentionally resets the research state while
+preserving previous run folders. A research operation can import a legacy model
+if no research state exists. No session rehydration after browser/server restart.
+
+## Scientific limitations (important)
+- Full 3-D geology is generated, but propagation, inversion and interpretation
+  are 2-D central inline. No full 3-D computation or arbitrary user-defined geometry.
+- The finite graph ray geometry is an approximate first-arrival scheme, not FMM.
+  Imaging is kinematic; no true amplitude, free-surface multiples or anti-aliasing.
+- RTM/LSRTM use a controlled matched Born experiment; a nonlinear residual is
+  exported separately. FWI minimizes full acoustic waveform residual; no elastic
+  or production FWI. Model error can worsen even when data fit improves.
+- FWI and RTM/LSRTM defaults use highly informative smooth truth-derived
+  backgrounds; tomography default constant is derived from synthetic median.
+  These are reference experiments, not independent field validation.
+- Angle-convolved elastic contrast inversion is depth-sample convolution, not
+  time-domain field prestack seismic or absolute elastic inversion. UQ is
+  conditional on fixed forward operator, damping/prior and assumed noise.
+- Straight-ray crosswell tomography uses random ray holdout, not independent
+  survey/well holdout. Estimate is coarse.
+- Machine learning models are fitted from scratch on five synthetic realizations,
+  not trained on real labeled seismic. Fault probabilities are balanced-model
+  scores, not calibrated probabilities, and can give many false positives.
+  Facies uses elastic properties; high synthetic accuracy is not seismic-only
+  discrimination. Horizons are candidate tracks without guaranteed topology.
+- Method selection is explicit goal-based routing. The bounded executor does
+  not autonomously invent algorithms, use the web, or silently modify objectives.
+  One approved multi-step plan runs sequentially; objective checks and accepted
+  FWI line-search updates are deterministic. A failed task leaves the previous
+  successful run active.
+- No live Ollama was available in the development test environment. Chat and
+  approval tests use mock Ollama structured output; numerical runs are actual.

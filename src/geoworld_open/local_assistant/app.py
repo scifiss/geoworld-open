@@ -6,6 +6,7 @@ import json
 import streamlit as st
 import yaml
 
+from geoworld_open.local_assistant.research import full_plan, ResearchPlan, Step, resolved_options
 from geoworld_open.local_assistant.local_agent import (Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
 
 st.set_page_config(page_title="GeoWorld Local", page_icon="🌐", layout="wide")
@@ -15,7 +16,7 @@ st.markdown("""<style>
 [data-testid="stChatMessage"] {border: 1px solid rgba(120,130,150,.16); border-radius: 12px; margin-bottom: 10px;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(120,130,150,.18);}
 </style>""",unsafe_allow_html=True)
-for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"archive":None}.items():
+for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None}.items():
     if key not in st.session_state: st.session_state[key]=value
 ss=st.session_state
 
@@ -62,13 +63,17 @@ with st.sidebar:
             manual_img=Imaging(forward_velocity_m_s=v0,velocity_m_s=v1,comparison_velocity_m_s=v2,frequency_hz=freq,
                 forward_gradient_s_inv=g0,velocity_gradient_s_inv=g1,comparison_gradient_s_inv=g2,aperture_m=ap or None)
     manual_work=st.button("Run application example",use_container_width=True,disabled=manual_app!="Geological modeling" and ss.model is None)
+    st.divider()
+    st.subheader("Advanced research")
+    research_choice=st.selectbox("Research example",["Full connected experiment","3-D stochastic model","Prestack migration","RTM + LSRTM","Prestack elastic + UQ","Crosswell tomography","FWI refinement","ML interpretation","PDF report"])
+    manual_research=st.button("Prepare research example",use_container_width=True)
     choice=st.selectbox("Public benchmark",BENCHMARKS)
     manual=st.button("Run benchmark",use_container_width=True)
     hcase=st.selectbox("Synthetic horizon",["clean","noisy","fault","stress"],index=2)
     manual_h=st.button("Track horizon",use_container_width=True)
     st.divider()
     if st.button("New conversation",use_container_width=True):
-        for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"archive":None}.items(): ss[key]=val
+        for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None}.items(): ss[key]=val
         st.rerun()
     st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
 
@@ -85,8 +90,9 @@ def completed(task,prompt,explain=True):
         run=execute(task,ROOT)
         ss.run=run; ss.runs.append(run); ss.archive=None
         if run.scenario is not None:
-            ss.model=run.scenario; ss.model_dir=run.path; ss.imaging_dir=None
+            ss.model=run.scenario; ss.model_dir=run.path; ss.imaging_dir=None; ss.research_dir=None
         if run.evidence["action"]=="image": ss.imaging_dir=run.path
+        if run.evidence["action"]=="research": ss.research_dir=run.path
         ss.pending=None; ss.pending_prompt=""
         st.write(f"Verified {len(run.verified)} output files.")
         summary=f"**Computation completed.** Run ID: `{run.path.name}`. {len(run.verified)} output files passed integrity checks. View the figures and numerical evidence in the workspace."
@@ -105,9 +111,10 @@ def handle(prompt):
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
-            decision=plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None)
-            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret"):
-                task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir)
+            decision=plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
+            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research"):
+                task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir)
+        if decision.action=="research": decision.prepare_only=True
         if task is None:
             add("assistant",decision.message)
             return
@@ -117,6 +124,17 @@ def handle(prompt):
         if auto and not decision.prepare_only: completed(task,prompt)
     except Exception as exc:
         add("assistant","**Request did not complete.** "+str(exc)+"\n\nPrevious verified results have not been replaced. You can revise the request or use a manual example.")
+
+if manual_research:
+    add("user",research_choice+" (research example)")
+    kinds={"3-D stochastic model":"build3d","Prestack migration":"prestack","RTM + LSRTM":"wave_imaging","Prestack elastic + UQ":"elastic","Crosswell tomography":"tomography","FWI refinement":"fwi","ML interpretation":"interpret_ml","PDF report":"report"}
+    try:
+        rp=full_plan() if research_choice=="Full connected experiment" else ResearchPlan(steps=[Step(kind=kinds[research_choice])])
+        plan=Plan(action="research",message=research_choice,research=rp,prepare_only=True)
+        ss.pending=prepare(plan,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir); ss.pending_prompt=research_choice
+        add("assistant","Research plan prepared. Review the bounded steps and approve execution.")
+    except Exception as exc: add("assistant",str(exc))
+    st.rerun()
 
 if manual_work:
     plans={
@@ -146,6 +164,7 @@ with chat:
     st.subheader("Conversation")
     st.caption("Type a request or select an example.")
     examples=[
+        ("Advanced connected workflow","Build a stochastic 3D geological volume with two faults, perform prestack migration, RTM and LSRTM, prestack elastic inversion with uncertainty, crosswell tomography, acoustic FWI, ML interpretation, and a PDF report. Use a research plan."),
         ("Scientific question","Explain the difference between acoustic impedance and seismic reflectivity."),
         ("Build a faulted reservoir","Build a 2D three-layer shale–sand–shale model, each 150 m thick, with a 60 degree normal fault at x=800 m and depth 225 m, throw 40 m, right side down. Generate the scientific fields."),
         ("Seismic imaging","Using the active model, generate a zero-offset Kirchhoff synthetic section and compare migration at 3000 and 3600 m/s with a 25 Hz wavelet."),
@@ -171,6 +190,7 @@ with chat:
 
 with work:
     st.subheader("Scientific workspace")
+    if ss.research_dir: st.caption(f"Active research state: {ss.research_dir.name} (advanced inline methods)")
     if ss.model: st.caption(f"Active geological model: {ss.model.name} · {ss.model_dir.name}")
     if ss.pending:
         p=ss.pending
@@ -184,6 +204,7 @@ with work:
             else:
                 if p.plan._protocol_note: st.warning(p.plan._protocol_note)
                 st.json(p.plan.model_dump(mode="json",exclude_none=True))
+                if p.plan.action=="research": st.json([dict(kind=q.kind,**resolved_options(q)) for q in p.plan.research.steps])
                 if p.source_dir: st.caption("Input run: "+p.source_dir.name)
             cols=st.columns([2,1])
             if cols[0].button("Run approved task",type="primary",use_container_width=True):
@@ -197,7 +218,7 @@ with work:
         with st.container(border=True):
             st.markdown("### Your experiment results")
             st.write("Build a reservoir, image it, invert AVO contrasts, or interpret reflectors. Validated inputs, numerical figures and evidence will appear here.")
-            st.caption("Reference science only · no field inversion, RTM, or production interpretation.")
+            st.caption("Reference science only · advanced research methods are bounded synthetic 2-D experiments.")
     else:
         st.success(f"Completed · {len(run.verified)} verified files")
         if len(ss.runs)>1:
@@ -216,6 +237,8 @@ with work:
                 st.code(yaml.safe_dump(view.scenario.model_dump(mode="json"),sort_keys=False),language="yaml")
             else:
                 st.json({k:v for k,v in view.evidence.items() if k in ("benchmark","provenance","action","scope","plan","source_run","model_run","method","limitations","effective_parameters","reference_method","protocol_note")})
+            if view.evidence.get("action")=="research":
+                st.json(view.evidence.get("effective_parameters",{}))
             st.caption("Explicit synthetic assumptions; not a calibrated geological model.")
         with tabs[2]:
             if view.evidence.get("action")=="horizon":
@@ -233,6 +256,8 @@ with work:
             if "comparison" in view.evidence: st.json(view.evidence["comparison"])
             with st.expander("Complete computed receipt"):
                 st.json(view.evidence,expanded=False)
+            if (view.path/"research_report.pdf").is_file():
+                st.download_button("Download research PDF",(view.path/"research_report.pdf").read_bytes(),file_name="research_report.pdf",mime="application/pdf")
             st.download_button("Download computed receipt",json.dumps(view.evidence,indent=2),file_name="local-receipt.json",mime="application/json")
             if st.button("Prepare complete artifact ZIP"):
                 ss.archive=(view.path.name,archive(view))
