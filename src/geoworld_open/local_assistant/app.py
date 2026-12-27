@@ -1,4 +1,4 @@
-"""Run using: python -m geoworld_open.local_assistant"""
+"""Run using: python -m streamlit run app.py --server.address 127.0.0.1"""
 from pathlib import Path
 import os
 import json
@@ -6,16 +6,16 @@ import json
 import streamlit as st
 import yaml
 
-from geoworld_open.local_assistant.local_agent import (Ollama, Plan, Build, Layer, BENCHMARKS, prepare, execute, plan_request, summarize, archive)
+from geoworld_open.local_assistant.local_agent import (Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
 
 st.set_page_config(page_title="GeoWorld Local", page_icon="🌐", layout="wide")
-ROOT=Path(os.environ.get("GEOWORLD_LOCAL_RUNS", str(Path.cwd() / "runs" / "local_assistant"))).expanduser().resolve()
+ROOT=Path(os.environ.get("GEOWORLD_LOCAL_RUNS",str(Path.cwd()/"runs"/"local_assistant"))).expanduser().resolve()
 st.markdown("""<style>
 .block-container {max-width: 1500px; padding-top: 2rem;}
 [data-testid="stChatMessage"] {border: 1px solid rgba(120,130,150,.16); border-radius: 12px; margin-bottom: 10px;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(120,130,150,.18);}
 </style>""",unsafe_allow_html=True)
-for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"archive":None}.items():
+for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"archive":None}.items():
     if key not in st.session_state: st.session_state[key]=value
 ss=st.session_state
 
@@ -45,16 +45,32 @@ with st.sidebar:
     st.caption(f"API: http://127.0.0.1:{port} · no hosted GeoWorld API")
     st.divider()
     st.subheader("Manual examples")
-    st.caption("Run a reference benchmark even when Ollama is offline.")
+    st.caption("Run numerical examples even when Ollama is offline.")
+    manual_app=st.selectbox("Agentic application",["Geological modeling","Seismic imaging","AVO inversion","Geological interpretation"])
+    manual_source=st.selectbox("Interpretation input",["active_model","migrated_image"],disabled=manual_app!="Geological interpretation")
+    manual_img=Imaging()
+    if manual_app=="Seismic imaging":
+        with st.expander("Kirchhoff depth-migration parameters",expanded=True):
+            v0=st.number_input("Forward surface velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
+            v1=st.number_input("Primary migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
+            v2=st.number_input("Comparison migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3600.,step=100.)
+            freq=st.number_input("Ricker frequency (Hz)",min_value=5.,max_value=60.,value=25.,step=1.)
+            g0=st.number_input("Forward gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+            g1=st.number_input("Primary gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+            g2=st.number_input("Comparison gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+            ap=st.number_input("Half aperture (m; 0 = automatic)",min_value=0.,max_value=30000.,value=0.,step=50.)
+            manual_img=Imaging(forward_velocity_m_s=v0,velocity_m_s=v1,comparison_velocity_m_s=v2,frequency_hz=freq,
+                forward_gradient_s_inv=g0,velocity_gradient_s_inv=g1,comparison_gradient_s_inv=g2,aperture_m=ap or None)
+    manual_work=st.button("Run application example",use_container_width=True,disabled=manual_app!="Geological modeling" and ss.model is None)
     choice=st.selectbox("Public benchmark",BENCHMARKS)
     manual=st.button("Run benchmark",use_container_width=True)
     hcase=st.selectbox("Synthetic horizon",["clean","noisy","fault","stress"],index=2)
     manual_h=st.button("Track horizon",use_container_width=True)
     st.divider()
     if st.button("New conversation",use_container_width=True):
-        for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"archive":None}.items(): ss[key]=val
+        for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"archive":None}.items(): ss[key]=val
         st.rerun()
-    st.caption("Runs are saved to runs/local_assistant/ (or GEOWORLD_LOCAL_RUNS). New conversation does not delete files.")
+    st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
 
 def add(role,text):
     ss.history.append({"role":role,"content":text})
@@ -69,7 +85,8 @@ def completed(task,prompt,explain=True):
         run=execute(task,ROOT)
         ss.run=run; ss.runs.append(run); ss.archive=None
         if run.scenario is not None:
-            ss.model=run.scenario; ss.model_dir=run.path
+            ss.model=run.scenario; ss.model_dir=run.path; ss.imaging_dir=None
+        if run.evidence["action"]=="image": ss.imaging_dir=run.path
         ss.pending=None; ss.pending_prompt=""
         st.write(f"Verified {len(run.verified)} output files.")
         summary=f"**Computation completed.** Run ID: `{run.path.name}`. {len(run.verified)} output files passed integrity checks. View the figures and numerical evidence in the workspace."
@@ -84,20 +101,34 @@ def completed(task,prompt,explain=True):
 
 def handle(prompt):
     add("user",prompt)
+    ss.pending=None; ss.pending_prompt=""
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
-            decision=plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None)
-            if decision.action in ("build","edit","benchmark","horizon"):
-                task=prepare(decision,ss.model,ss.model_dir)
+            decision=plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None)
+            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret"):
+                task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir)
         if task is None:
             add("assistant",decision.message)
             return
         ss.pending=task; ss.pending_prompt=prompt
+        if decision._protocol_note: add("assistant",decision._protocol_note)
         add("assistant",decision.message+"\n\n**Validated task prepared.** "+("Waiting for approval." if decision.prepare_only or not auto else "Running the bounded workflow."))
         if auto and not decision.prepare_only: completed(task,prompt)
     except Exception as exc:
         add("assistant","**Request did not complete.** "+str(exc)+"\n\nPrevious verified results have not been replaced. You can revise the request or use a manual example.")
+
+if manual_work:
+    plans={
+      "Geological modeling":Plan(action="build",message="Build faulted reference reservoir",model=Build(layers=[Layer(name="upper",lithology="shale"),Layer(name="reservoir",lithology="sand"),Layer(name="lower",lithology="shale")],fault=FaultSpec(x_position_m=800,reference_depth_m=225,dip_degrees=60,throw_m=40,downthrown_side="right"))),
+      "Seismic imaging":Plan(action="image",message="Compare Kirchhoff migration velocities",imaging=manual_img),
+      "AVO inversion":Plan(action="invert",message="Estimate elastic contrasts",inversion=Inversion()),
+      "Geological interpretation":Plan(action="interpret",message="Pick candidate horizons and offsets",interpretation=Interpretation(source=manual_source))
+    }
+    add("user",manual_app+" (manual example)")
+    try: completed(prepare(plans[manual_app],ss.model,ss.model_dir,ss.imaging_dir),manual_app,explain=False)
+    except Exception as exc: add("assistant",f"Manual workflow did not complete: {exc}")
+    st.rerun()
 
 if manual or manual_h:
     task=prepare(Plan(action="benchmark" if manual else "horizon",message="Manual example",
@@ -117,6 +148,10 @@ with chat:
     examples=[
         ("Scientific question","Explain the difference between acoustic impedance and seismic reflectivity."),
         ("Build a faulted reservoir","Build a 2D three-layer shale–sand–shale model, each 150 m thick, with a 60 degree normal fault at x=800 m and depth 225 m, throw 40 m, right side down. Generate the scientific fields."),
+        ("Seismic imaging","Using the active model, generate a zero-offset Kirchhoff synthetic section and compare migration at 3000 and 3600 m/s with a 25 Hz wavelet."),
+        ("AVO inversion","Using the active model, invert the synthetic angle reflectivity for Vp, Vs and density contrasts with Vs/Vp 0.52, damping 0.02 and 2% RMS noise."),
+        ("Geological interpretation","Interpret the active model synthetic seismic section: automatically pick candidate horizons within 65 m windows, and flag adjacent trace offsets of at least 20 m. Explain what is and is not supported."),
+        ("Interpret migrated image","Pick candidate horizons on the latest migrated image from the active model. Flag offsets of at least 20 m."),
         ("Revise the reservoir","Change only the reservoir sandstone porosity to 0.30 and keep all other parameters unchanged."),
         ("CO₂ experiment","Run the public co2-monitoring benchmark and explain the results."),
         ("Horizon tracking","Run the faulted synthetic horizon tracking example and explain the missing picks."),
@@ -136,6 +171,7 @@ with chat:
 
 with work:
     st.subheader("Scientific workspace")
+    if ss.model: st.caption(f"Active geological model: {ss.model.name} · {ss.model_dir.name}")
     if ss.pending:
         p=ss.pending
         with st.container(border=True):
@@ -146,7 +182,9 @@ with work:
                 with st.expander("Prepared GeoSpec and assumptions"):
                     st.code(yaml.safe_dump(p.scenario.model_dump(mode="json"),sort_keys=False),language="yaml")
             else:
-                st.write(p.plan.benchmark or p.plan.horizon_case)
+                if p.plan._protocol_note: st.warning(p.plan._protocol_note)
+                st.json(p.plan.model_dump(mode="json",exclude_none=True))
+                if p.source_dir: st.caption("Input run: "+p.source_dir.name)
             cols=st.columns([2,1])
             if cols[0].button("Run approved task",type="primary",use_container_width=True):
                 try: completed(p,ss.pending_prompt)
@@ -158,7 +196,7 @@ with work:
     if not run:
         with st.container(border=True):
             st.markdown("### Your experiment results")
-            st.write("Build a reservoir, run a benchmark or track a synthetic seismic horizon. Validated inputs, numerical figures and evidence will appear here.")
+            st.write("Build a reservoir, image it, invert AVO contrasts, or interpret reflectors. Validated inputs, numerical figures and evidence will appear here.")
             st.caption("Reference science only · no field inversion, RTM, or production interpretation.")
     else:
         st.success(f"Completed · {len(run.verified)} verified files")
@@ -177,15 +215,19 @@ with work:
                 st.dataframe([l.model_dump() for l in view.scenario.layers],hide_index=True,width="stretch")
                 st.code(yaml.safe_dump(view.scenario.model_dump(mode="json"),sort_keys=False),language="yaml")
             else:
-                st.json({k:v for k,v in view.evidence.items() if k in ("benchmark","provenance","action","scope")})
+                st.json({k:v for k,v in view.evidence.items() if k in ("benchmark","provenance","action","scope","plan","source_run","model_run","method","limitations","effective_parameters","reference_method","protocol_note")})
             st.caption("Explicit synthetic assumptions; not a calibrated geological model.")
         with tabs[2]:
-            if "metrics" in view.evidence:
+            if view.evidence.get("action")=="horizon":
                 metrics=view.evidence["metrics"]
                 a,b,c=st.columns(3)
                 a.metric("Coverage",f"{metrics['coverage']:.1%}")
                 b.metric("Failure rate",f"{metrics['failure_rate']:.1%}")
                 c.metric("Returned picks",f"{metrics['picked_traces']}/{metrics['total_traces']}")
+            elif "metrics" in view.evidence:
+                st.json(view.evidence["metrics"])
+                if "interpretation" in view.evidence: st.markdown(view.evidence["interpretation"])
+                for limit in view.evidence.get("limitations",[]): st.caption(limit)
             if "arrays" in view.evidence:
                 st.dataframe([{"Field":k,**v,"shape":str(v.get("shape"))} for k,v in view.evidence["arrays"].items()],hide_index=True,width="stretch")
             if "comparison" in view.evidence: st.json(view.evidence["comparison"])

@@ -1,4 +1,1 @@
-"""Local-only experimental assistant for public GeoWorld reference workflows.
-
-Importing this package starts neither Ollama nor Streamlit.
-"""
+"""Local-only synthetic scientific assistant; no hosted backend required."""
