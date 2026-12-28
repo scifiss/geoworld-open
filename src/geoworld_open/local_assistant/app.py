@@ -24,7 +24,7 @@ with st.sidebar:
     st.header("GeoWorld Local")
     st.caption("Independent research workspace · public reference science")
     st.divider()
-    workspace_mode=st.radio("Workspace mode",["Scientific assistant","PNG interpretation & PDF"])
+    workspace_mode=st.radio("Workspace mode",["Scientific assistant","PNG interpretation & PDF","3D seismic fault interpretation (FaultViTNet)"])
     st.subheader("Local language model")
     port=st.number_input("Ollama port",min_value=1,max_value=65535,value=11434)
     if st.button("Refresh connection",use_container_width=True) or ss.get("connection_port")!=port:
@@ -91,6 +91,11 @@ with st.sidebar:
             for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None}.items(): ss[key]=val
             st.rerun()
         st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
+
+if workspace_mode=="3D seismic fault interpretation (FaultViTNet)":
+    from geoworld_open.local_assistant.faultvitnet.ui import render_faultvitnet
+    render_faultvitnet(ROOT,lambda: Ollama(model,port=int(port)))
+    st.stop()
 
 if workspace_mode=="PNG interpretation & PDF":
     from geoworld_open.local_assistant.image_report_ui import render_image_report

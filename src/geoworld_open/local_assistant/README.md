@@ -311,3 +311,16 @@ messages include a runnable starter prompt and resume instructions. For a
 blocked documented first-arrival command, the session retains the original
 request so it can be prepared after the model is verified, without retyping
 survey parameters. See MODEL_SETUP_UPDATE.md.
+
+## Deepwave wavefield forward modeling
+
+The new `wavefield_forward` research operation calls the real
+`deepwave.scalar` propagator (tested with Deepwave 0.0.22), generating
+2-D acoustic pressure snapshots and full source-receiver-time gathers.
+Install PyTorch and Deepwave separately when needed. See
+DEEPWAVE_FORWARD_UPDATE.md for the exact manuscript commands, numerical
+assumptions, outputs and tests.
+
+## Real 3-D FaultViTNet interpretation
+
+Select **3D seismic fault interpretation (FaultViTNet)** in the sidebar. Supply local checkpoint and raw seismic file paths, survey dimensions, inference parameters and slice coordinates. The local Ollama planner produces a validated plan; approve execution or use the manual options. See [FAULTVITNET_UPDATE.md](FAULTVITNET_UPDATE.md) for the complete Kerry notebook-compatible workflow, installation, trust considerations and output conventions.
