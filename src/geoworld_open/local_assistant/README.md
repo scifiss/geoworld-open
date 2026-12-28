@@ -198,7 +198,7 @@ or an editable legacy model that can be resampled to a small isotropic 2-D grid.
   acoustic FWI, ML interpretation and generate a PDF report. Use a research plan."
 - "Build a stochastic 3D research model with three faults and seed 21."
 - "Use the active research model, compare prestack Kirchhoff migration with the
-  matched and smoothed heterogeneous graph traveltime models."
+  matched and smoothed heterogeneous pyekfmm traveltime models."
 - "Run acoustic RTM and LSRTM using 12 Hz and four CGLS iterations."
 - "Run prestack elastic contrast inversion with 3% RMS Gaussian noise and report
   conditional posterior standard deviations."
@@ -235,9 +235,11 @@ unchanged. No arbitrary file paths or code are accepted from the LLM.
 - research_model.py: bounded stochastic 3-D layered, folded, multi-fault
   volumes with variable layer thickness, lenses and spatially correlated Vp,
   Vs, density, porosity; all arrays ordered (z,y,x).
-- research_imaging.py: 16-direction weighted graph shortest paths through a
+- research_imaging.py: second-order pyekfmm eikonal fields through a
   heterogeneous Vp, distinct source/receiver travel times, diffraction
   scattering and direct prestack depth backprojection.
+- fmm_backend.py: shared native pyekfmm adapter for isotropic first-arrival fields.
+- research_traveltime.py: surface surveys, receiver interpolation and gradient raypaths.
 - research_wave.py: constant-density 2-D acoustic FD pressure solver,
   exact discrete Born tangent and reverse recurrence; RTM as Born adjoint,
   CGLS LSRTM on controlled matched Born data, nonlinear crosswell FWI using
@@ -271,7 +273,11 @@ if no research state exists. No session rehydration after browser/server restart
 ## Scientific limitations (important)
 - Full 3-D geology is generated, but propagation, inversion and interpretation
   are 2-D central inline. No full 3-D computation or arbitrary user-defined geometry.
-- The finite graph ray geometry is an approximate first-arrival scheme, not FMM.
+- Prestack and surface first-arrival modeling use pyekfmm (install with
+  python -m pip install pyekfmm==0.0.9.0). The eikonal approximation is
+  isotropic and high-frequency; representative rays use PyEKFMM stream2d
+  with endpoint and slowness-integral checks. Virtual diagnostic paths in
+  traveltime-field plots are separate from surface survey pairs.
   Imaging is kinematic; no true amplitude, free-surface multiples or anti-aliasing.
 - RTM/LSRTM use a controlled matched Born experiment; a nonlinear residual is
   exported separately. FWI minimizes full acoustic waveform residual; no elastic
@@ -296,3 +302,12 @@ if no research state exists. No session rehydration after browser/server restart
   successful run active.
 - No live Ollama was available in the development test environment. Chat and
   approval tests use mock Ollama structured output; numerical runs are actual.
+
+## Model setup and missing prerequisites
+
+On a fresh Scientific assistant session, use **Prepare starter geological
+model** and approve the explicit reference configuration. Missing active-model
+messages include a runnable starter prompt and resume instructions. For a
+blocked documented first-arrival command, the session retains the original
+request so it can be prepared after the model is verified, without retyping
+survey parameters. See MODEL_SETUP_UPDATE.md.

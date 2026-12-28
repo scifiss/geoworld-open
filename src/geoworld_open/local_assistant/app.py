@@ -7,7 +7,7 @@ import streamlit as st
 import yaml
 
 from geoworld_open.local_assistant.research import full_plan, ResearchPlan, Step, resolved_options
-from geoworld_open.local_assistant.local_agent import (Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
+from geoworld_open.local_assistant.local_agent import (THREE_D_EXAMPLE, RESEARCH_IMAGING_EXAMPLE, TRAVELTIME_EXAMPLE, WAVEFIELD_EXAMPLE, WAVEFIELD_MODEL_EXAMPLE, STARTER_MODEL_PROMPT, direct_workspace_plan, list_research_runs, restore_research_run, Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
 
 st.set_page_config(page_title="GeoWorld Local", page_icon="🌐", layout="wide")
 ROOT=Path(os.environ.get("GEOWORLD_LOCAL_RUNS",str(Path.cwd()/"runs"/"local_assistant"))).expanduser().resolve()
@@ -16,7 +16,7 @@ st.markdown("""<style>
 [data-testid="stChatMessage"] {border: 1px solid rgba(120,130,150,.16); border-radius: 12px; margin-bottom: 10px;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(120,130,150,.18);}
 </style>""",unsafe_allow_html=True)
-for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None}.items():
+for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None}.items():
     if key not in st.session_state: st.session_state[key]=value
 ss=st.session_state
 
@@ -24,6 +24,7 @@ with st.sidebar:
     st.header("GeoWorld Local")
     st.caption("Independent research workspace · public reference science")
     st.divider()
+    workspace_mode=st.radio("Workspace mode",["Scientific assistant","PNG interpretation & PDF"])
     st.subheader("Local language model")
     port=st.number_input("Ollama port",min_value=1,max_value=65535,value=11434)
     if st.button("Refresh connection",use_container_width=True) or ss.get("connection_port")!=port:
@@ -44,38 +45,57 @@ with st.sidebar:
         model=st.text_input("Local model name",value="qwen2.5:7b")
     auto=st.toggle("Automatically run bounded tasks",value=False,help="When off, you review the validated plan before computing. Prepare-only requests always wait for approval.")
     st.caption(f"API: http://127.0.0.1:{port} · no hosted GeoWorld API")
-    st.divider()
-    st.subheader("Manual examples")
-    st.caption("Run numerical examples even when Ollama is offline.")
-    manual_app=st.selectbox("Agentic application",["Geological modeling","Seismic imaging","AVO inversion","Geological interpretation"])
-    manual_source=st.selectbox("Interpretation input",["active_model","migrated_image"],disabled=manual_app!="Geological interpretation")
-    manual_img=Imaging()
-    if manual_app=="Seismic imaging":
-        with st.expander("Kirchhoff depth-migration parameters",expanded=True):
-            v0=st.number_input("Forward surface velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
-            v1=st.number_input("Primary migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
-            v2=st.number_input("Comparison migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3600.,step=100.)
-            freq=st.number_input("Ricker frequency (Hz)",min_value=5.,max_value=60.,value=25.,step=1.)
-            g0=st.number_input("Forward gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
-            g1=st.number_input("Primary gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
-            g2=st.number_input("Comparison gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
-            ap=st.number_input("Half aperture (m; 0 = automatic)",min_value=0.,max_value=30000.,value=0.,step=50.)
-            manual_img=Imaging(forward_velocity_m_s=v0,velocity_m_s=v1,comparison_velocity_m_s=v2,frequency_hz=freq,
-                forward_gradient_s_inv=g0,velocity_gradient_s_inv=g1,comparison_gradient_s_inv=g2,aperture_m=ap or None)
-    manual_work=st.button("Run application example",use_container_width=True,disabled=manual_app!="Geological modeling" and ss.model is None)
-    st.divider()
-    st.subheader("Advanced research")
-    research_choice=st.selectbox("Research example",["Full connected experiment","3-D stochastic model","Prestack migration","RTM + LSRTM","Prestack elastic + UQ","Crosswell tomography","FWI refinement","ML interpretation","PDF report"])
-    manual_research=st.button("Prepare research example",use_container_width=True)
-    choice=st.selectbox("Public benchmark",BENCHMARKS)
-    manual=st.button("Run benchmark",use_container_width=True)
-    hcase=st.selectbox("Synthetic horizon",["clean","noisy","fault","stress"],index=2)
-    manual_h=st.button("Track horizon",use_container_width=True)
-    st.divider()
-    if st.button("New conversation",use_container_width=True):
-        for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None}.items(): ss[key]=val
-        st.rerun()
-    st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
+    if workspace_mode=="Scientific assistant":
+        st.divider()
+        st.subheader("Manual examples")
+        st.caption("Run numerical examples even when Ollama is offline.")
+        manual_app=st.selectbox("Agentic application",["Geological modeling","Seismic imaging","AVO inversion","Geological interpretation"])
+        manual_source=st.selectbox("Interpretation input",["active_model","migrated_image"],disabled=manual_app!="Geological interpretation")
+        manual_img=Imaging()
+        if manual_app=="Seismic imaging":
+            with st.expander("Kirchhoff depth-migration parameters",expanded=True):
+                v0=st.number_input("Forward surface velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
+                v1=st.number_input("Primary migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3000.,step=100.)
+                v2=st.number_input("Comparison migration velocity (m/s)",min_value=1000.,max_value=6500.,value=3600.,step=100.)
+                freq=st.number_input("Ricker frequency (Hz)",min_value=5.,max_value=60.,value=25.,step=1.)
+                g0=st.number_input("Forward gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+                g1=st.number_input("Primary gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+                g2=st.number_input("Comparison gradient (s⁻¹)",min_value=-1.,max_value=1.,value=0.,step=.05)
+                ap=st.number_input("Half aperture (m; 0 = automatic)",min_value=0.,max_value=30000.,value=0.,step=50.)
+                manual_img=Imaging(forward_velocity_m_s=v0,velocity_m_s=v1,comparison_velocity_m_s=v2,frequency_hz=freq,
+                    forward_gradient_s_inv=g0,velocity_gradient_s_inv=g1,comparison_gradient_s_inv=g2,aperture_m=ap or None)
+        manual_work=st.button("Run application example",use_container_width=True,disabled=manual_app!="Geological modeling" and ss.model is None)
+        st.divider()
+        st.subheader("Advanced research")
+        saved_research=list_research_runs(ROOT)
+        if saved_research:
+            with st.expander("Resume saved research run",expanded=ss.research_dir is None):
+                selected_run=st.selectbox("Saved research run",saved_research,key="research_resume_pick")
+                if st.button("Resume research run",use_container_width=True):
+                    try:
+                        restored=restore_research_run(ROOT,selected_run)
+                        ss.research_dir=restored.path; ss.run=restored; ss.archive=None
+                        ss.model=None; ss.model_dir=None; ss.imaging_dir=None; ss.pending=None; ss.pending_prompt=""
+                        ss.runs=[r for r in ss.runs if r.path!=restored.path]+[restored]
+                        ss.history.append({"role":"assistant","content":f"Resumed verified research state {restored.path.name}. You can continue advanced imaging or inversion without rebuilding geology."})
+                        st.rerun()
+                    except Exception as exc: st.error(f"Cannot resume research run: {exc}")
+        research_choice=st.selectbox("Research example",["Full connected experiment","3-D stochastic model","Prestack migration","RTM + LSRTM","Prestack + RTM + LSRTM","Prestack elastic + UQ","Crosswell tomography","Surface first-arrival traveltimes (FMM)","Deepwave wavefield forward modeling","FWI refinement","ML interpretation","PDF report"])
+        manual_research=st.button("Prepare research example",use_container_width=True)
+        choice=st.selectbox("Public benchmark",BENCHMARKS)
+        manual=st.button("Run benchmark",use_container_width=True)
+        hcase=st.selectbox("Synthetic horizon",["clean","noisy","fault","stress"],index=2)
+        manual_h=st.button("Track horizon",use_container_width=True)
+        st.divider()
+        if st.button("New conversation",use_container_width=True):
+            for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None}.items(): ss[key]=val
+            st.rerun()
+        st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
+
+if workspace_mode=="PNG interpretation & PDF":
+    from geoworld_open.local_assistant.image_report_ui import render_image_report
+    render_image_report(ROOT,models,port,Ollama)
+    st.stop()
 
 def add(role,text):
     ss.history.append({"role":role,"content":text})
@@ -111,10 +131,15 @@ def handle(prompt):
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
-            decision=plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
+            decision=direct_workspace_plan(prompt,ss.research_dir is not None,ss.model is not None) or plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
             if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research"):
                 task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir)
-        if decision.action=="research": decision.prepare_only=True
+        if decision._retry_after_model:
+            ss.blocked_traveltime_prompt=prompt
+        if decision.action=="research":
+            decision.prepare_only=True
+            if any(step.kind in ("traveltime_forward","wavefield_forward") for step in decision.research.steps):
+                ss.blocked_traveltime_prompt=None
         if task is None:
             add("assistant",decision.message)
             return
@@ -127,9 +152,12 @@ def handle(prompt):
 
 if manual_research:
     add("user",research_choice+" (research example)")
-    kinds={"3-D stochastic model":"build3d","Prestack migration":"prestack","RTM + LSRTM":"wave_imaging","Prestack elastic + UQ":"elastic","Crosswell tomography":"tomography","FWI refinement":"fwi","ML interpretation":"interpret_ml","PDF report":"report"}
+    kinds={"3-D stochastic model":"build3d","Prestack migration":"prestack","RTM + LSRTM":"wave_imaging","Prestack elastic + UQ":"elastic","Crosswell tomography":"tomography","Surface first-arrival traveltimes (FMM)":"traveltime_forward","Deepwave wavefield forward modeling":"wavefield_forward","FWI refinement":"fwi","ML interpretation":"interpret_ml","PDF report":"report"}
     try:
-        rp=full_plan() if research_choice=="Full connected experiment" else ResearchPlan(steps=[Step(kind=kinds[research_choice])])
+        if research_choice=="Prestack + RTM + LSRTM":
+            rp=ResearchPlan(steps=[Step(kind="prestack",frequency_hz=12),Step(kind="wave_imaging",frequency_hz=12,iterations=4)])
+        else:
+            rp=full_plan() if research_choice=="Full connected experiment" else ResearchPlan(steps=[Step(kind=kinds[research_choice])])
         plan=Plan(action="research",message=research_choice,research=rp,prepare_only=True)
         ss.pending=prepare(plan,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir); ss.pending_prompt=research_choice
         add("assistant","Research plan prepared. Review the bounded steps and approve execution.")
@@ -164,6 +192,11 @@ with chat:
     st.subheader("Conversation")
     st.caption("Type a request or select an example.")
     examples=[
+        ("Build a 3D stochastic geological model",THREE_D_EXAMPLE),
+        ("Advanced prestack, RTM and LSRTM",RESEARCH_IMAGING_EXAMPLE),
+        ("Surface first-arrival traveltimes",TRAVELTIME_EXAMPLE),
+        ("Build wide stochastic wavefield demonstration model",WAVEFIELD_MODEL_EXAMPLE),
+        ("Deepwave seismic wavefield forward modeling",WAVEFIELD_EXAMPLE),
         ("Advanced connected workflow","Build a stochastic 3D geological volume with two faults, perform prestack migration, RTM and LSRTM, prestack elastic inversion with uncertainty, crosswell tomography, acoustic FWI, ML interpretation, and a PDF report. Use a research plan."),
         ("Scientific question","Explain the difference between acoustic impedance and seismic reflectivity."),
         ("Build a faulted reservoir","Build a 2D three-layer shale–sand–shale model, each 150 m thick, with a 60 degree normal fault at x=800 m and depth 225 m, throw 40 m, right side down. Generate the scientific fields."),
@@ -192,6 +225,24 @@ with work:
     st.subheader("Scientific workspace")
     if ss.research_dir: st.caption(f"Active research state: {ss.research_dir.name} (advanced inline methods)")
     if ss.model: st.caption(f"Active geological model: {ss.model.name} · {ss.model_dir.name}")
+    if not (ss.research_dir or ss.model) and not ss.pending:
+        with st.container(border=True):
+            st.info("No active geological model. Build a synthetic starter model or resume a verified research run from the sidebar.")
+            st.caption("Starter: 48 × 12 × 40 cells, 20 m spacing, two faults, seed 17. Scientific calculations on the central inline are 2-D.")
+            if st.button("Prepare starter geological model",type="primary",use_container_width=True):
+                handle(STARTER_MODEL_PROMPT); st.rerun()
+    if ss.blocked_traveltime_prompt and (ss.research_dir or ss.model) and not ss.pending:
+        with st.container(border=True):
+            is_wavefield="deepwave" in ss.blocked_traveltime_prompt.lower()
+            task_name="wavefield" if is_wavefield else "traveltime"
+            st.success(f"A model is active. Your earlier {task_name} request is ready to prepare.")
+            with st.expander(f"Original {task_name} request"):
+                st.code(ss.blocked_traveltime_prompt,language=None)
+            a,b=st.columns([2,1])
+            if a.button(f"Prepare previous {task_name} request",type="primary",use_container_width=True):
+                handle(ss.blocked_traveltime_prompt); st.rerun()
+            if b.button("Dismiss saved request",use_container_width=True):
+                ss.blocked_traveltime_prompt=None; st.rerun()
     if ss.pending:
         p=ss.pending
         with st.container(border=True):
