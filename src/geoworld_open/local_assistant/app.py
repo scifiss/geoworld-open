@@ -7,6 +7,7 @@ import streamlit as st
 import yaml
 
 from geoworld_open.local_assistant.conversation_report import (build_conversation_pdf, history_entry, is_pdf_record_request, prepared_parameters)
+from geoworld_open.local_assistant.disc_tomography import MODEL_EXAMPLE as DISC_MODEL_EXAMPLE, DATA_EXAMPLE as DISC_DATA_EXAMPLE, INVERT_EXAMPLE as DISC_INVERT_EXAMPLE, FULL_EXAMPLE as DISC_FULL_EXAMPLE
 from geoworld_open.local_assistant.research import full_plan, ResearchPlan, Step, resolved_options
 from geoworld_open.local_assistant.local_agent import (POSTSTACK_EXAMPLE, THREE_D_EXAMPLE, RESEARCH_IMAGING_EXAMPLE, TRAVELTIME_EXAMPLE, WAVEFIELD_EXAMPLE, WAVEFIELD_MODEL_EXAMPLE, STARTER_MODEL_PROMPT, direct_workspace_plan, list_research_runs, restore_research_run, Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
 
@@ -17,9 +18,12 @@ st.markdown("""<style>
 [data-testid="stChatMessage"] {border: 1px solid rgba(120,130,150,.16); border-radius: 12px; margin-bottom: 10px;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(120,130,150,.18);}
 </style>""",unsafe_allow_html=True)
-for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None}.items():
+for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None,"prompt_cursor":None}.items():
     if key not in st.session_state: st.session_state[key]=value
 ss=st.session_state
+if "prompt_history" not in ss:
+    ss.prompt_history=[m["content"] for m in ss.history
+                       if m["role"]=="user" and m.get("event") in (None,"PDF request")]
 
 with st.sidebar:
     st.header("GeoWorld Local")
@@ -69,6 +73,8 @@ with st.sidebar:
         st.divider()
         st.subheader("Poststack migration benchmark")
         manual_poststack = st.button("Prepare common-data migration benchmark",use_container_width=True)
+        st.subheader("GeoFWI + DISC tomography")
+        manual_disc = st.button("Prepare GeoFWI + DISC tomography",use_container_width=True)
         st.subheader("Advanced research")
         saved_research=list_research_runs(ROOT)
         if saved_research:
@@ -98,7 +104,8 @@ with st.sidebar:
         manual_h=st.button("Track horizon",use_container_width=True)
         st.divider()
         if st.button("New conversation",use_container_width=True):
-            for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None}.items(): ss[key]=val
+            for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None,"prompt_history":[],"prompt_cursor":None}.items(): ss[key]=val
+            ss.geoworld_chat_input=""
             st.rerun()
         st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
 
@@ -159,6 +166,8 @@ def completed(task,prompt,explain=True):
         status.update(label="Computation completed",state="complete",expanded=False)
 
 def handle(prompt):
+    ss.prompt_history.append(prompt)
+    ss.prompt_cursor=None
     if is_pdf_record_request(prompt):
         add("user",prompt,event="PDF request")
         generate_pdf_record()
@@ -170,8 +179,9 @@ def handle(prompt):
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
-            decision=direct_workspace_plan(prompt,ss.research_dir is not None,ss.model is not None) or plan_request(client(),prompt,planning_history,ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
-            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research","poststack"):
+            disc_run=next((r for r in reversed(ss.runs) if r.evidence.get("action")=="disc_tomography"),None)
+            decision=plan_request(client(),prompt,planning_history,ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None,disc_evidence=disc_run.evidence if disc_run else None)
+            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research","poststack","disc_tomography"):
                 task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir)
         if decision._retry_after_model:
             ss.blocked_traveltime_prompt=prompt
@@ -196,6 +206,8 @@ def handle(prompt):
 
 if manual_poststack:
     handle(POSTSTACK_EXAMPLE); st.rerun()
+if manual_disc:
+    handle(DISC_FULL_EXAMPLE); st.rerun()
 
 if manual_research:
     add("user",research_choice+" (research example)")
@@ -247,6 +259,10 @@ with chat:
     st.subheader("Conversation")
     st.caption("Type a request or select an example.")
     examples=[
+        ("GeoFWI: select 5-layer salt model",DISC_MODEL_EXAMPLE),
+        ("DISC: generate passive first arrivals",DISC_DATA_EXAMPLE),
+        ("DISC: invert observed traveltimes",DISC_INVERT_EXAMPLE),
+        ("GeoFWI + DISC: full reference experiment",DISC_FULL_EXAMPLE),
         ("Common-data poststack migration benchmark",POSTSTACK_EXAMPLE),
         ("Build a 3D stochastic geological model",THREE_D_EXAMPLE),
         ("Advanced prestack, RTM and LSRTM",RESEARCH_IMAGING_EXAMPLE),
@@ -264,7 +280,7 @@ with chat:
         ("CO₂ experiment","Run the public co2-monitoring benchmark and explain the results."),
         ("Horizon tracking","Run the faulted synthetic horizon tracking example and explain the missing picks."),
         ("Pressure and well evidence","Run the faulted-reservoir benchmark with pressure change and well observation and explain the limits.")]
-    with st.expander("Try an example",expanded=not ss.history):
+    with st.expander("Try an example",expanded=False):
         for label,prompt in examples:
             if st.button(label,key="example_"+label,use_container_width=True):
                 handle(prompt); st.rerun()
@@ -273,7 +289,27 @@ with chat:
         if not ss.history: st.caption("Ask your first question below. Actual scientific results will appear in the workspace.")
         for item in ss.history:
             with st.chat_message(item["role"]): st.markdown(item["content"])
-    prompt=st.chat_input("Message GeoWorld…",max_chars=6000)
+    # The native composer can be prefilled by a widget callback without
+    # submitting. Keep the recall cursor separate from the scientific history.
+    def recall_prompt(direction):
+        count=len(ss.prompt_history)
+        if not count:
+            return
+        cursor=count if ss.prompt_cursor is None else ss.prompt_cursor
+        cursor=max(0,min(count,cursor+direction))
+        ss.prompt_cursor=cursor if cursor<count else None
+        ss.geoworld_chat_input=ss.prompt_history[cursor] if cursor<count else ""
+    older,newer,position=st.columns([1,1,1.3])
+    older.button("↑ Older",key="prompt_older",on_click=recall_prompt,args=(-1,),
+                 disabled=not ss.prompt_history or ss.prompt_cursor==0,
+                 help="Recall an earlier submitted prompt for editing.",use_container_width=True)
+    newer.button("↓ Newer",key="prompt_newer",on_click=recall_prompt,args=(1,),
+                 disabled=ss.prompt_cursor is None,
+                 help="Recall a newer prompt; after the latest, clear the composer.",use_container_width=True)
+    with position:
+        st.caption("Prompt history" if ss.prompt_cursor is None else
+                   f"{ss.prompt_cursor+1} / {len(ss.prompt_history)}")
+    prompt=st.chat_input("Message GeoWorld…",max_chars=6000,key="geoworld_chat_input")
     if prompt:
         handle(prompt); st.rerun()
 
@@ -281,12 +317,18 @@ with work:
     st.subheader("Scientific workspace")
     if ss.research_dir: st.caption(f"Active research state: {ss.research_dir.name} (advanced inline methods)")
     if ss.model: st.caption(f"Active geological model: {ss.model.name} · {ss.model_dir.name}")
+    disc_run=next((r for r in reversed(ss.runs) if r.evidence.get("action")=="disc_tomography"),None)
+    active_disc=disc_run is not None
+    if active_disc:
+        st.caption(f"Active GeoFWI + DISC experiment: {disc_run.path.name}")
     active_poststack=ss.run is not None and ss.run.evidence.get("action")=="poststack"
     if active_poststack:
         st.caption(f"Active poststack reflector/velocity experiment: {ss.run.path.name}")
     if not (ss.research_dir or ss.model) and not ss.pending:
         with st.container(border=True):
-            if active_poststack:
+            if active_disc:
+                st.info("The GeoFWI/DISC experiment is active. A separate starter model is optional for other research workflows.")
+            elif active_poststack:
                 st.info("The poststack model is active for synthetic data generation and migration. A separate starter model is optional for legacy or advanced research workflows.")
             else:
                 st.info("No active geological model. Build a synthetic starter model or resume a verified research run from the sidebar.")
@@ -343,6 +385,8 @@ with work:
             view=lookup[selected]
             if selected!=run.path.name: st.caption("Viewing historical output. The latest editable model remains in context.")
         else: view=run
+        if view.evidence.get("action")=="disc_tomography":
+            st.info("GeoFWI / DISC stage: "+view.evidence.get("provenance",{}).get("stage","unknown"))
         if view.evidence.get("action")=="poststack":
             config=view.evidence.get("effective_parameters",{})
             if config.get("model_only"):
@@ -371,6 +415,15 @@ with work:
                 a.metric("Coverage",f"{metrics['coverage']:.1%}")
                 b.metric("Failure rate",f"{metrics['failure_rate']:.1%}")
                 c.metric("Returned picks",f"{metrics['picked_traces']}/{metrics['total_traces']}")
+            elif view.evidence.get("action")=="disc_tomography":
+                metrics=view.evidence["metrics"]
+                if "final_fmm_rmse_s" in metrics:
+                    a,b=st.columns(2)
+                    a.metric("Initial FMM RMSE",f"{1000*metrics['initial_fmm_rmse_s']:.2f} ms")
+                    b.metric("Final FMM RMSE",f"{1000*metrics['final_fmm_rmse_s']:.2f} ms")
+                    st.dataframe(metrics["iterations"],hide_index=True,width="stretch")
+                st.json(metrics)
+                for limit in view.evidence.get("limitations",[]): st.caption(limit)
             elif view.evidence.get("action")=="poststack":
                 if view.evidence["metrics"]["methods"]:
                     st.dataframe(view.evidence["metrics"]["methods"],hide_index=True,width="stretch")

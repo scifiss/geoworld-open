@@ -73,9 +73,10 @@ class Edit(Strict):
     value_json: str = Field(max_length=4000,description="JSON-encoded replacement: 0.30, 65, null, or complete optional object")
 
 from .research import ResearchPlan, Step, execute_research, resolved_options
+from .disc_tomography import DiscConfig, parse_disc_command, execute_disc
 
 class Plan(Strict):
-    action: Literal["answer","build","edit","benchmark","horizon","image","invert","interpret","research","poststack","unsupported","clarify"]
+    action: Literal["answer","build","edit","benchmark","horizon","image","invert","interpret","research","poststack","disc_tomography","unsupported","clarify"]
     message: str = Field(min_length=1,max_length=10000,description="User-facing answer or concise proposed task; do not claim calculation already ran")
     model: Build | None = None
     edits: list[Edit] = Field(default_factory=list,max_length=12)
@@ -86,6 +87,7 @@ class Plan(Strict):
     interpretation: Interpretation | None = None
     research: ResearchPlan | None = None
     poststack: PoststackConfig | None = None
+    disc_tomography: DiscConfig | None = None
     prepare_only: bool = False
     _protocol_note: str = PrivateAttr(default="")
     _retry_after_model: bool = PrivateAttr(default=False)
@@ -94,11 +96,11 @@ class Plan(Strict):
     def coherent(self):
         required = {"build":self.model is not None,"edit":bool(self.edits),
                     "benchmark":self.benchmark is not None,"horizon":self.horizon_case is not None,
-                    "image":self.imaging is not None,"invert":self.inversion is not None,"interpret":self.interpretation is not None,"research":self.research is not None,"poststack":self.poststack is not None}
+                    "image":self.imaging is not None,"invert":self.inversion is not None,"interpret":self.interpretation is not None,"research":self.research is not None,"poststack":self.poststack is not None,"disc_tomography":self.disc_tomography is not None}
         for action,present in required.items():
             if present != (self.action == action):
                 raise ValueError(f"Only action {action} may supply its corresponding arguments, which are required for that action.")
-        if self.action=="poststack": self.prepare_only=True
+        if self.action in ("poststack","disc_tomography"): self.prepare_only=True
         return self
 
 def validate_scenario(data: dict) -> ScenarioSpec:
@@ -806,7 +808,22 @@ def plan_research_followup(client,prompt,history,evidence):
         p._protocol_note="Rejected an invalid continuation; corrected plan uses the active research state. Review before execution."
         return p
 
-def plan_request(client: Ollama, prompt: str, history: list[dict], scenario: ScenarioSpec|None, evidence: dict|None, imaging_available: bool=False, research_available: bool=False):
+def plan_request(client: Ollama, prompt: str, history: list[dict], scenario: ScenarioSpec|None, evidence: dict|None, imaging_available: bool=False, research_available: bool=False, disc_evidence: dict|None=None):
+    try:
+        disc=parse_disc_command(prompt,disc_evidence if disc_evidence is not None else evidence)
+    except (ValueError,TypeError) as exc:
+        return Plan(action="clarify",message="DISC/GeoFWI request could not be prepared. Nothing ran. "+str(exc))
+    if disc is not None:
+        descriptions={"model":"Download/reuse official GeoFWI data and extract the selected velocity model only.",
+                      "data":"Generate passive synthetic first arrivals and FMM rays from the verified GeoFWI model; no inversion.",
+                      "invert":"Run upstream DISC tomography using the verified observed traveltimes.",
+                      "full":"Extract GeoFWI model, generate passive first arrivals, and run upstream DISC tomography."}
+        message=descriptions[disc.stage]
+        if disc.stage=="data" and not disc.source_run:
+            message=(f"No active DISC model. Load the {disc.layer}-layer {disc.mode} GeoFWI model "
+                     f"(sample index {disc.indx}, grid spacing {disc.spacing_m:g} m), then generate passive "
+                     "synthetic first arrivals and FMM rays only; no inversion. Review and approve the model and acquisition parameters.")
+        return Plan(action="disc_tomography",message=message,disc_tomography=disc,prepare_only=True)
     direct=direct_workspace_plan(prompt,research_available,scenario is not None)
     if direct is not None: return direct
     case=direct_poststack_case(prompt,evidence)
@@ -900,7 +917,7 @@ def prepare(plan: Plan, current: ScenarioSpec|None, parent_dir: Path|None=None, 
     if plan.action=="edit":
         if current is None: raise ValueError("Build a model before editing it.\n\n"+model_setup_guidance(advanced=False))
         return Prepared(plan,apply_edits(current,plan.edits),parent_dir)
-    if plan.action in ("benchmark","horizon","poststack"): return Prepared(plan,None)
+    if plan.action in ("benchmark","horizon","poststack","disc_tomography"): return Prepared(plan,None)
     if plan.action in ("image","invert","interpret"):
         if current is None or parent_dir is None:
             if research_dir is not None:
@@ -1060,6 +1077,9 @@ def execute(task: Prepared, root: Path) -> Run:
         path.mkdir(exist_ok=False)
         evidence.update(run_poststack(path,task.plan.poststack))
         evidence.update(scope="Bounded synthetic common-data poststack reference; not field or production migration")
+    elif task.plan.action=="disc_tomography":
+        evidence.update(execute_disc(path,task.plan.disc_tomography,root,verify_local))
+        evidence.update(scope="Bounded synthetic passive first-arrival tomography using public upstream DISC operators")
     elif task.plan.action=="research":
         previous=task.source_dir.resolve() if task.source_dir else None
         legacy=task.model_dir.resolve() if task.model_dir else None
@@ -1096,7 +1116,7 @@ def execute(task: Prepared, root: Path) -> Run:
     evidence["run_id"]=path.name
     (path/"local-receipt.json").write_text(json.dumps(evidence,indent=2,allow_nan=False))
     local_verified=_write_manifest(path,{"action":task.plan.action,"run_id":path.name})
-    return Run(path,evidence,scenario,[name for name in FIGURES if (path/name).exists()]+[p.name for p in sorted(path.glob("research_*.png"))]+[p.name for p in sorted(path.glob("poststack_*.png"))],sorted(set(original_verified+local_verified)))
+    return Run(path,evidence,scenario,[name for name in FIGURES if (path/name).exists()]+[p.name for p in sorted(path.glob("research_*.png"))]+[p.name for p in sorted(path.glob("poststack_*.png"))]+[p.name for p in sorted(path.glob("disc_*.png"))],sorted(set(original_verified+local_verified)))
 
 def summarize(client, prompt, run):
     safe=json.dumps({**compact_evidence(run.evidence),"model":run.evidence.get("model")},allow_nan=False)
