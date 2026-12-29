@@ -6,8 +6,9 @@ import json
 import streamlit as st
 import yaml
 
+from geoworld_open.local_assistant.conversation_report import (build_conversation_pdf, history_entry, is_pdf_record_request, prepared_parameters)
 from geoworld_open.local_assistant.research import full_plan, ResearchPlan, Step, resolved_options
-from geoworld_open.local_assistant.local_agent import (THREE_D_EXAMPLE, RESEARCH_IMAGING_EXAMPLE, TRAVELTIME_EXAMPLE, WAVEFIELD_EXAMPLE, WAVEFIELD_MODEL_EXAMPLE, STARTER_MODEL_PROMPT, direct_workspace_plan, list_research_runs, restore_research_run, Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
+from geoworld_open.local_assistant.local_agent import (POSTSTACK_EXAMPLE, THREE_D_EXAMPLE, RESEARCH_IMAGING_EXAMPLE, TRAVELTIME_EXAMPLE, WAVEFIELD_EXAMPLE, WAVEFIELD_MODEL_EXAMPLE, STARTER_MODEL_PROMPT, direct_workspace_plan, list_research_runs, restore_research_run, Ollama, Plan, Build, Layer, BENCHMARKS, Imaging, Inversion, Interpretation, FaultSpec, prepare, execute, plan_request, summarize, archive)
 
 st.set_page_config(page_title="GeoWorld Local", page_icon="🌐", layout="wide")
 ROOT=Path(os.environ.get("GEOWORLD_LOCAL_RUNS",str(Path.cwd()/"runs"/"local_assistant"))).expanduser().resolve()
@@ -16,7 +17,7 @@ st.markdown("""<style>
 [data-testid="stChatMessage"] {border: 1px solid rgba(120,130,150,.16); border-radius: 12px; margin-bottom: 10px;}
 [data-testid="stSidebar"] {border-right: 1px solid rgba(120,130,150,.18);}
 </style>""",unsafe_allow_html=True)
-for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None}.items():
+for key,value in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None}.items():
     if key not in st.session_state: st.session_state[key]=value
 ss=st.session_state
 
@@ -66,6 +67,8 @@ with st.sidebar:
                     forward_gradient_s_inv=g0,velocity_gradient_s_inv=g1,comparison_gradient_s_inv=g2,aperture_m=ap or None)
         manual_work=st.button("Run application example",use_container_width=True,disabled=manual_app!="Geological modeling" and ss.model is None)
         st.divider()
+        st.subheader("Poststack migration benchmark")
+        manual_poststack = st.button("Prepare common-data migration benchmark",use_container_width=True)
         st.subheader("Advanced research")
         saved_research=list_research_runs(ROOT)
         if saved_research:
@@ -75,11 +78,18 @@ with st.sidebar:
                     try:
                         restored=restore_research_run(ROOT,selected_run)
                         ss.research_dir=restored.path; ss.run=restored; ss.archive=None
-                        ss.model=None; ss.model_dir=None; ss.imaging_dir=None; ss.pending=None; ss.pending_prompt=""
+                        ss.model=None; ss.model_dir=None; ss.imaging_dir=None
+                        if ss.pending is not None:
+                            ss.history.append(history_entry("assistant","The previously prepared task was superseded without execution.",event="Superseded"))
+                        ss.pending=None; ss.pending_prompt=""
                         ss.runs=[r for r in ss.runs if r.path!=restored.path]+[restored]
-                        ss.history.append({"role":"assistant","content":f"Resumed verified research state {restored.path.name}. You can continue advanced imaging or inversion without rebuilding geology."})
+                        ss.history.append(history_entry("user",f"Resume research run: {selected_run}",event="Workspace action"))
+                        ss.history.append(history_entry("assistant",f"Resumed verified research state {restored.path.name}. You can continue advanced imaging or inversion without rebuilding geology.",event="Restored run",run_id=restored.path.name))
                         st.rerun()
-                    except Exception as exc: st.error(f"Cannot resume research run: {exc}")
+                    except Exception as exc:
+                        ss.history.append(history_entry("user",f"Resume research run: {selected_run}",event="Workspace action"))
+                        ss.history.append(history_entry("assistant",f"Cannot resume research run: {exc}",event="Failed"))
+                        st.error(f"Cannot resume research run: {exc}")
         research_choice=st.selectbox("Research example",["Full connected experiment","3-D stochastic model","Prestack migration","RTM + LSRTM","Prestack + RTM + LSRTM","Prestack elastic + UQ","Crosswell tomography","Surface first-arrival traveltimes (FMM)","Deepwave wavefield forward modeling","FWI refinement","ML interpretation","PDF report"])
         manual_research=st.button("Prepare research example",use_container_width=True)
         choice=st.selectbox("Public benchmark",BENCHMARKS)
@@ -88,7 +98,7 @@ with st.sidebar:
         manual_h=st.button("Track horizon",use_container_width=True)
         st.divider()
         if st.button("New conversation",use_container_width=True):
-            for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None}.items(): ss[key]=val
+            for key,val in {"history":[],"pending":None,"pending_prompt":"","run":None,"runs":[],"model":None,"model_dir":None,"imaging_dir":None,"research_dir":None,"archive":None,"blocked_traveltime_prompt":None,"pdf_record":None}.items(): ss[key]=val
             st.rerun()
         st.caption("Runs are saved to the local runs/ folder. New conversation does not delete files.")
 
@@ -102,8 +112,26 @@ if workspace_mode=="PNG interpretation & PDF":
     render_image_report(ROOT,models,port,Ollama)
     st.stop()
 
-def add(role,text):
-    ss.history.append({"role":role,"content":text})
+def add(role,text,**metadata):
+    ss.history.append(history_entry(role,text,**metadata))
+
+def supersede_pending():
+    if ss.pending is not None:
+        add("assistant","The previously prepared task was superseded without execution.",event="Superseded")
+    ss.pending=None; ss.pending_prompt=""
+
+def generate_pdf_record():
+    # Include the export acknowledgement in the snapshot if and only if the
+    # export succeeds. Never alter the active scientific run or pending task.
+    acknowledgement=history_entry("assistant","PDF record generated for this conversation. Use Download PDF record at the bottom of the Scientific workspace.",event="PDF export")
+    try:
+        pdf=build_conversation_pdf([*ss.history,acknowledgement],ss.runs,pending=ss.pending)
+    except Exception as exc:
+        add("assistant",f"PDF record could not be generated: {exc}",event="PDF export failed")
+        return
+    ss.history.append(acknowledgement)
+    ss.pdf_record=(pdf,len(ss.history))
+
 
 def client():
     return Ollama(model,port=int(port))
@@ -127,17 +155,23 @@ def completed(task,prompt,explain=True):
                 summary+="\n\n"+summarize(client(),prompt,run)
             except Exception as exc:
                 summary+="\n\nThe numerical result is saved; the LLM explanation was unavailable: "+str(exc)
-        add("assistant",summary)
+        add("assistant",summary,event="Completed and verified",run_id=run.path.name)
         status.update(label="Computation completed",state="complete",expanded=False)
 
 def handle(prompt):
+    if is_pdf_record_request(prompt):
+        add("user",prompt,event="PDF request")
+        generate_pdf_record()
+        return
+    planning_history=[m for m in ss.history if m.get("event") not in
+                      ("PDF export","PDF export failed","PDF request","Approval","Workspace action","Superseded","Auto-approved","Discarded")]
     add("user",prompt)
-    ss.pending=None; ss.pending_prompt=""
+    supersede_pending()
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
-            decision=direct_workspace_plan(prompt,ss.research_dir is not None,ss.model is not None) or plan_request(client(),prompt,ss.history[:-1],ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
-            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research"):
+            decision=direct_workspace_plan(prompt,ss.research_dir is not None,ss.model is not None) or plan_request(client(),prompt,planning_history,ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None)
+            if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research","poststack"):
                 task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir)
         if decision._retry_after_model:
             ss.blocked_traveltime_prompt=prompt
@@ -150,13 +184,22 @@ def handle(prompt):
             return
         ss.pending=task; ss.pending_prompt=prompt
         if decision._protocol_note: add("assistant",decision._protocol_note)
-        add("assistant",decision.message+"\n\n**Validated task prepared.** "+("Waiting for approval." if decision.prepare_only or not auto else "Running the bounded workflow."))
-        if auto and not decision.prepare_only: completed(task,prompt)
+        add("assistant",decision.message+"\n\n**Validated task prepared.** "+("Waiting for approval." if decision.prepare_only or not auto else "Running the bounded workflow."),event="Validated plan",parameters=prepared_parameters(task))
+        if auto and not decision.prepare_only:
+            add("assistant","Automatic execution started for the validated task.",event="Auto-approved")
+            try: completed(task,prompt)
+            except Exception:
+                ss.pending=None; ss.pending_prompt=""
+                raise
     except Exception as exc:
-        add("assistant","**Request did not complete.** "+str(exc)+"\n\nPrevious verified results have not been replaced. You can revise the request or use a manual example.")
+        add("assistant","**Request did not complete.** "+str(exc)+"\n\nPrevious verified results have not been replaced. You can revise the request or use a manual example.",event="Failed")
+
+if manual_poststack:
+    handle(POSTSTACK_EXAMPLE); st.rerun()
 
 if manual_research:
     add("user",research_choice+" (research example)")
+    supersede_pending()
     kinds={"3-D stochastic model":"build3d","Prestack migration":"prestack","RTM + LSRTM":"wave_imaging","Prestack elastic + UQ":"elastic","Crosswell tomography":"tomography","Surface first-arrival traveltimes (FMM)":"traveltime_forward","Deepwave wavefield forward modeling":"wavefield_forward","FWI refinement":"fwi","ML interpretation":"interpret_ml","PDF report":"report"}
     try:
         if research_choice=="Prestack + RTM + LSRTM":
@@ -165,8 +208,8 @@ if manual_research:
             rp=full_plan() if research_choice=="Full connected experiment" else ResearchPlan(steps=[Step(kind=kinds[research_choice])])
         plan=Plan(action="research",message=research_choice,research=rp,prepare_only=True)
         ss.pending=prepare(plan,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir); ss.pending_prompt=research_choice
-        add("assistant","Research plan prepared. Review the bounded steps and approve execution.")
-    except Exception as exc: add("assistant",str(exc))
+        add("assistant","Research plan prepared. Review the bounded steps and approve execution.",event="Validated plan",parameters=prepared_parameters(ss.pending))
+    except Exception as exc: add("assistant",str(exc),event="Failed")
     st.rerun()
 
 if manual_work:
@@ -177,17 +220,24 @@ if manual_work:
       "Geological interpretation":Plan(action="interpret",message="Pick candidate horizons and offsets",interpretation=Interpretation(source=manual_source))
     }
     add("user",manual_app+" (manual example)")
-    try: completed(prepare(plans[manual_app],ss.model,ss.model_dir,ss.imaging_dir),manual_app,explain=False)
-    except Exception as exc: add("assistant",f"Manual workflow did not complete: {exc}")
+    supersede_pending()
+    try:
+        task=prepare(plans[manual_app],ss.model,ss.model_dir,ss.imaging_dir)
+        add("assistant","Validated manual example; execution started.",event="Manual execution",parameters=prepared_parameters(task))
+        completed(task,manual_app,explain=False)
+    except Exception as exc: add("assistant",f"Manual workflow did not complete: {exc}",event="Failed")
     st.rerun()
 
 if manual or manual_h:
-    task=prepare(Plan(action="benchmark" if manual else "horizon",message="Manual example",
-                      benchmark=choice if manual else None,horizon_case=hcase if manual_h and not manual else None),None)
     prompt="Run reference benchmark "+choice if manual else "Track synthetic horizon: "+hcase
     add("user",prompt)
-    try: completed(task,prompt,explain=False)
-    except Exception as exc: add("assistant",f"Manual workflow did not complete: {exc}")
+    supersede_pending()
+    try:
+        task=prepare(Plan(action="benchmark" if manual else "horizon",message="Manual example",
+                          benchmark=choice if manual else None,horizon_case=hcase if manual_h and not manual else None),None)
+        add("assistant","Validated manual benchmark; execution started.",event="Manual execution",parameters=prepared_parameters(task))
+        completed(task,prompt,explain=False)
+    except Exception as exc: add("assistant",f"Manual workflow did not complete: {exc}",event="Failed")
     st.rerun()
 
 st.title("GeoWorld · Local Assistant")
@@ -197,6 +247,7 @@ with chat:
     st.subheader("Conversation")
     st.caption("Type a request or select an example.")
     examples=[
+        ("Common-data poststack migration benchmark",POSTSTACK_EXAMPLE),
         ("Build a 3D stochastic geological model",THREE_D_EXAMPLE),
         ("Advanced prestack, RTM and LSRTM",RESEARCH_IMAGING_EXAMPLE),
         ("Surface first-arrival traveltimes",TRAVELTIME_EXAMPLE),
@@ -230,9 +281,15 @@ with work:
     st.subheader("Scientific workspace")
     if ss.research_dir: st.caption(f"Active research state: {ss.research_dir.name} (advanced inline methods)")
     if ss.model: st.caption(f"Active geological model: {ss.model.name} · {ss.model_dir.name}")
+    active_poststack=ss.run is not None and ss.run.evidence.get("action")=="poststack"
+    if active_poststack:
+        st.caption(f"Active poststack reflector/velocity experiment: {ss.run.path.name}")
     if not (ss.research_dir or ss.model) and not ss.pending:
         with st.container(border=True):
-            st.info("No active geological model. Build a synthetic starter model or resume a verified research run from the sidebar.")
+            if active_poststack:
+                st.info("The poststack model is active for synthetic data generation and migration. A separate starter model is optional for legacy or advanced research workflows.")
+            else:
+                st.info("No active geological model. Build a synthetic starter model or resume a verified research run from the sidebar.")
             st.caption("Starter: 48 × 12 × 40 cells, 20 m spacing, two faults, seed 17. Scientific calculations on the central inline are 2-D.")
             if st.button("Prepare starter geological model",type="primary",use_container_width=True):
                 handle(STARTER_MODEL_PROMPT); st.rerun()
@@ -247,7 +304,7 @@ with work:
             if a.button(f"Prepare previous {task_name} request",type="primary",use_container_width=True):
                 handle(ss.blocked_traveltime_prompt); st.rerun()
             if b.button("Dismiss saved request",use_container_width=True):
-                ss.blocked_traveltime_prompt=None; st.rerun()
+                add("user",f"Dismiss saved {task_name} request",event="Workspace action"); ss.blocked_traveltime_prompt=None; st.rerun()
     if ss.pending:
         p=ss.pending
         with st.container(border=True):
@@ -264,10 +321,13 @@ with work:
                 if p.source_dir: st.caption("Input run: "+p.source_dir.name)
             cols=st.columns([2,1])
             if cols[0].button("Run approved task",type="primary",use_container_width=True):
+                add("user","Run approved task",event="Approval")
                 try: completed(p,ss.pending_prompt)
-                except Exception as exc: add("assistant",f"Execution failed: {exc}"); ss.pending=None
+                except Exception as exc: add("assistant",f"Execution failed: {exc}",event="Failed"); ss.pending=None; ss.pending_prompt=""
                 st.rerun()
             if cols[1].button("Discard",use_container_width=True):
+                add("user","Discard prepared task",event="Workspace action")
+                add("assistant","Validated task discarded without execution.",event="Discarded")
                 ss.pending=None; ss.pending_prompt=""; st.rerun()
     run=ss.run
     if not run:
@@ -283,6 +343,14 @@ with work:
             view=lookup[selected]
             if selected!=run.path.name: st.caption("Viewing historical output. The latest editable model remains in context.")
         else: view=run
+        if view.evidence.get("action")=="poststack":
+            config=view.evidence.get("effective_parameters",{})
+            if config.get("model_only"):
+                st.info("Poststack stage: Model only · no synthetic data or migration computed.")
+            elif not config.get("methods"):
+                st.info("Poststack stage: Synthetic data only · no migration or positioning errors computed.")
+            else:
+                st.caption("Poststack stage: Migration benchmark")
         tabs=st.tabs(["Figures","Model & inputs","Evidence & data"])
         with tabs[0]:
             for name in view.figures:
@@ -303,6 +371,14 @@ with work:
                 a.metric("Coverage",f"{metrics['coverage']:.1%}")
                 b.metric("Failure rate",f"{metrics['failure_rate']:.1%}")
                 c.metric("Returned picks",f"{metrics['picked_traces']}/{metrics['total_traces']}")
+            elif view.evidence.get("action")=="poststack":
+                if view.evidence["metrics"]["methods"]:
+                    st.dataframe(view.evidence["metrics"]["methods"],hide_index=True,width="stretch")
+                else:
+                    st.dataframe(view.evidence["metrics"]["cases"],hide_index=True,width="stretch")
+                if view.evidence["metrics"]["pspi_sweep"]:
+                    st.dataframe(view.evidence["metrics"]["pspi_sweep"],hide_index=True,width="stretch")
+                for limit in view.evidence.get("limitations",[]): st.caption(limit)
             elif "metrics" in view.evidence:
                 st.json(view.evidence["metrics"])
                 if "interpretation" in view.evidence: st.markdown(view.evidence["interpretation"])
@@ -320,3 +396,17 @@ with work:
             if ss.archive and ss.archive[0]==view.path.name:
                 st.download_button("Download artifact ZIP",ss.archive[1],file_name=f"{view.path.name}.zip",mime="application/zip")
             st.caption(str(view.path))
+
+    st.divider()
+    st.caption("Conversation record · all prompts, responses, validated parameters and scientific runs in chronological order.")
+    if st.button("Generate PDF record",use_container_width=True):
+        add("user","Generate PDF record (Scientific workspace button)",event="Workspace action")
+        with st.spinner("Assembling the conversation PDF and verifying recorded artifacts…"):
+            generate_pdf_record()
+        st.rerun()
+    if ss.pdf_record is not None:
+        pdf,entry_count=ss.pdf_record
+        if entry_count!=len(ss.history):
+            st.info("The conversation has changed since this PDF was generated. Generate a new record to include the latest entries.")
+        st.download_button("Download PDF record",pdf,file_name="geoworld-conversation-record.pdf",
+                           mime="application/pdf",use_container_width=True,key="conversation_pdf_download")

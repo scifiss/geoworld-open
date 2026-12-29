@@ -23,6 +23,7 @@ from geoworld_open.artifacts import write_artifacts
 from geoworld_open.sdk import verify_manifest
 from geoworld_open.benchmarks import run_benchmark
 
+from .poststack import METHODS as POSTSTACK_METHODS, PoststackConfig, run_poststack
 from .applications import Imaging, Inversion, Interpretation, imaging, inversion, interpretation
 
 BENCHMARKS = ("faulted-reservoir", "multi-fault-structure", "seismic-avo", "co2-monitoring", "state-observation")
@@ -74,7 +75,7 @@ class Edit(Strict):
 from .research import ResearchPlan, Step, execute_research, resolved_options
 
 class Plan(Strict):
-    action: Literal["answer","build","edit","benchmark","horizon","image","invert","interpret","research","unsupported","clarify"]
+    action: Literal["answer","build","edit","benchmark","horizon","image","invert","interpret","research","poststack","unsupported","clarify"]
     message: str = Field(min_length=1,max_length=10000,description="User-facing answer or concise proposed task; do not claim calculation already ran")
     model: Build | None = None
     edits: list[Edit] = Field(default_factory=list,max_length=12)
@@ -84,6 +85,7 @@ class Plan(Strict):
     inversion: Inversion | None = None
     interpretation: Interpretation | None = None
     research: ResearchPlan | None = None
+    poststack: PoststackConfig | None = None
     prepare_only: bool = False
     _protocol_note: str = PrivateAttr(default="")
     _retry_after_model: bool = PrivateAttr(default=False)
@@ -92,10 +94,11 @@ class Plan(Strict):
     def coherent(self):
         required = {"build":self.model is not None,"edit":bool(self.edits),
                     "benchmark":self.benchmark is not None,"horizon":self.horizon_case is not None,
-                    "image":self.imaging is not None,"invert":self.inversion is not None,"interpret":self.interpretation is not None,"research":self.research is not None}
+                    "image":self.imaging is not None,"invert":self.inversion is not None,"interpret":self.interpretation is not None,"research":self.research is not None,"poststack":self.poststack is not None}
         for action,present in required.items():
             if present != (self.action == action):
                 raise ValueError(f"Only action {action} may supply its corresponding arguments, which are required for that action.")
+        if self.action=="poststack": self.prepare_only=True
         return self
 
 def validate_scenario(data: dict) -> ScenarioSpec:
@@ -225,7 +228,7 @@ def parse_plan_response(raw: str) -> Plan:
     """
     try:
         plan=Plan.model_validate_json(raw)
-        if plan.action=="research": plan.prepare_only=True
+        if plan.action in ("research","poststack"): plan.prepare_only=True
         return plan
     except ValidationError:
         data=json.loads(raw)
@@ -462,8 +465,256 @@ def direct_wavefield_plan(prompt, research_available=False, legacy_available=Fal
     p._protocol_note="Recognized explicit Deepwave forward command; review the survey parameters before execution."
     return p
 
+POSTSTACK_EXAMPLE = 'Run poststack migration benchmark: {"geometry":"mixed","reflector_count":4,"lateral_gradients_s_inv":[0,0.12,0.24],"pspi_sweep_references":[2,4,6,8]}'
+
+# Public manuscript example in natural language. The full-match parser below
+# also permits numerical changes to this template, without ignoring additional
+# instructions, inventing parameters, or depending on the installed LLM.
+POSTSTACK_NATURAL_EXAMPLE = (
+    "Generate a synthetic geological model containing four mixed-geometry reflecting interfaces. "
+    "Use a center-surface velocity of 1800 m/s and a vertical velocity gradient of 0.25 s⁻¹. "
+    "Generate independent zero-offset synthetic seismic sections for lateral velocity gradients of 0, 0.12, and 0.24 s⁻¹ while keeping the reflector geometry unchanged. "
+    "Compare Kirchhoff, Stolt, Stolt stretch, constant and depth-dependent phase shift, split-step Fourier, PSPI, one-way finite-difference migration, and poststack RTM. "
+    "Visualize all migrated images using consistent grayscale panels, provide ground-truth overlays, calculate reflector-positioning errors, and investigate PSPI reference counts of 2, 4, 6, and 8."
+)
+_POSTSTACK_NUMBER = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)"
+_POSTSTACK_NUMBER_LIST = rf"{_POSTSTACK_NUMBER}(?:\s*,\s*(?:and\s+)?{_POSTSTACK_NUMBER})*(?:\s+and\s+{_POSTSTACK_NUMBER})?"
+_POSTSTACK_MODEL_PROSE = (
+    rf"(?:please )?(?:generate|build|create) a synthetic geological model containing (?P<count>one|two|three|four|five|six|seven|eight|\d+) (?P<geometry>mixed|flat|dipping|folded|faulted)-geometry reflecting interfaces\. "
+    rf"use a center-surface velocity of (?P<v0>{_POSTSTACK_NUMBER}) m/s and a vertical velocity gradient of (?P<gz>{_POSTSTACK_NUMBER}) s-1"
+)
+_POSTSTACK_DATA_PROSE = (
+    rf"(?:please )?(?:generate|create|simulate) (?:independent )?zero[- ]offset synthetic seismic (?:sections|data) for lateral velocity gradients? (?:of|=)\s*(?P<gx>{_POSTSTACK_NUMBER_LIST})\s*(?:s-1|1/s)(?: while keeping the reflector geometry unchanged)?"
+)
+_POSTSTACK_COMPARE_PROSE = (
+    r"compare kirchhoff, stolt, stolt stretch, constant and depth-dependent phase shift, split-step fourier, pspi, one-way finite-difference migration, and poststack rtm\. "
+    rf"visualize all migrated images using consistent grayscale panels, provide ground-truth overlays, calculate reflector-positioning errors, and investigate pspi reference counts of (?P<refs>{_POSTSTACK_NUMBER_LIST})"
+)
+_POSTSTACK_MODEL_TEMPLATE=re.compile(_POSTSTACK_MODEL_PROSE+r"\.?")
+_POSTSTACK_DATA_TEMPLATE=re.compile(_POSTSTACK_DATA_PROSE+r"\.?")
+_POSTSTACK_MODEL_DATA_TEMPLATE=re.compile(_POSTSTACK_MODEL_PROSE+r"\. "+_POSTSTACK_DATA_PROSE+r"\.?")
+_POSTSTACK_COMPARE_TEMPLATE=re.compile(_POSTSTACK_COMPARE_PROSE+r"\.?")
+_POSTSTACK_TEMPLATE=re.compile(_POSTSTACK_MODEL_PROSE+r"\. "+_POSTSTACK_DATA_PROSE+r"\. "+_POSTSTACK_COMPARE_PROSE+r"\.?")
+
+def _poststack_prose(prompt):
+    return _normalized_command(prompt).replace("s⁻¹","s-1").replace("s^-1","s-1")
+
+def _poststack_plan(cfg, note=""):
+    if cfg.model_only:
+        message="Construct the synthetic reflector geometry and affine velocity model only. No seismic data or migration will be computed. Other active models remain unchanged."
+    elif not cfg.methods:
+        message="Generate independent synthetic zero-offset sections with the specified geometry and velocity scenarios. No migration will be computed."
+    else:
+        message="Generate independent synthetic zero-offset sections and compare the selected poststack migration methods on shared data in each velocity scenario. Existing geological models are unchanged."
+    p=Plan(action="poststack",message=message,poststack=cfg,prepare_only=True)
+    if note: p._protocol_note=note
+    return p
+
+def direct_poststack_plan(prompt):
+    prefix="run poststack migration benchmark:"
+    command=prompt.strip()
+    prose=_poststack_prose(command)
+    full=_POSTSTACK_TEMPLATE.fullmatch(prose)
+    combined=_POSTSTACK_MODEL_DATA_TEMPLATE.fullmatch(prose)
+    model=_POSTSTACK_MODEL_TEMPLATE.fullmatch(prose)
+    matched=full or combined or model
+    if not command.lower().startswith(prefix) and matched is None: return None
+    try:
+        if matched is not None:
+            counts={word:i for i,word in enumerate(("one","two","three","four","five","six","seven","eight"),1)}
+            m=matched.groupdict()
+            n=counts[m["count"]] if m["count"] in counts else int(m["count"])
+            params=dict(geometry=m["geometry"],reflector_count=n,v0_m_s=float(m["v0"]),vertical_gradient_s_inv=float(m["gz"]))
+            if full is not None:
+                params.update(lateral_gradients_s_inv=[float(x) for x in re.findall(_POSTSTACK_NUMBER,m["gx"])],
+                              pspi_sweep_references=[int(x) for x in re.findall(_POSTSTACK_NUMBER,m["refs"])])
+            elif combined is not None:
+                # Explicitly requested geometry AND data, not migration. The
+                # benchmark defaults must not turn the forward stage into imaging.
+                params.update(lateral_gradients_s_inv=[float(x) for x in re.findall(_POSTSTACK_NUMBER,m["gx"])],
+                              methods=[],pspi_sweep_references=[],model_only=False)
+            else:
+                # No lateral gradient or migration requested; do not inherit the
+                # full benchmark defaults of three scenarios and all methods.
+                params.update(lateral_gradients_s_inv=[0.],methods=[],model_only=True)
+            cfg=PoststackConfig(**params)
+        else:
+            cfg=PoststackConfig.model_validate_json(command[len(prefix):].strip())
+    except (ValueError,TypeError) as exc:
+        return Plan(action="clarify",message="Invalid poststack benchmark configuration. Nothing ran. "+str(exc))
+    return _poststack_plan(cfg,"Recognized the poststack demonstration/model prompt directly; review the parameters and defaults before execution." if matched is not None else "")
+
+def _explicit_migration_methods(text):
+    """Parse method names, not just keyword presence; reject unknown selections."""
+    text=text.strip().replace("constant and depth-dependent phase shift","constant phase shift, depth-dependent phase shift")
+    text=re.sub(r"\s+and\s+",", ",text)
+    if text in ("all","all methods","all nine methods","all migration methods","all nine migration methods"):
+        return list(POSTSTACK_METHODS)
+    aliases={
+        "kirchhoff":"kirchhoff","kirchhoff depth migration":"kirchhoff",
+        "stolt":"stolt","stolt migration":"stolt","stolt stretch":"stolt_stretch","stolt stretch migration":"stolt_stretch",
+        "constant phase shift":"phase_shift_constant","constant-velocity phase shift":"phase_shift_constant",
+        "constant phase shift migration":"phase_shift_constant","phase shift":"phase_shift",
+        "depth-dependent phase shift":"phase_shift","depth-dependent phase shift migration":"phase_shift",
+        "split-step fourier":"ssf","split-step fourier migration":"ssf","ssf":"ssf",
+        "pspi":"pspi","phase shift plus interpolation":"pspi",
+        "one-way finite-difference migration":"one_way_fd","one-way finite difference migration":"one_way_fd","one-way fd":"one_way_fd",
+        "poststack rtm":"rtm","post-stack rtm":"rtm","rtm":"rtm","poststack reverse-time migration":"rtm",
+    }
+    chunks=[part.strip() for part in text.split(",") if part.strip()]
+    if not chunks or any(part not in aliases for part in chunks):
+        raise ValueError("Unrecognized migration method(s): "+", ".join(part for part in chunks if part not in aliases))
+    methods=[aliases[part] for part in chunks]
+    if len(set(methods))!=len(methods): raise ValueError("Duplicate migration methods.")
+    return methods
+
+def _explicit_migration_velocity(text):
+    """Return explicit background and scale; reject ambiguity instead of guessing."""
+    t=re.sub(r"\s+as (?:the )?migration velocity(?: model)?$","",text.strip().rstrip("."))
+    t=re.sub(r"^(?:a|the) ","",t)
+    if t in ("true smooth velocity","true velocity","true smooth velocity model","true velocity model",
+             "matched velocity","matched velocity model","true background","true smooth background","true model"):
+        return {"kind":"true"},1.
+    if t in ("depth-only velocity","depth-dependent velocity","laterally averaged velocity",
+             "laterally averaged true velocity","laterally averaged smooth velocity","lateral mean velocity","true depth-only velocity"):
+        return {"kind":"depth_only"},1.
+    if t in ("constant velocity","constant reference velocity","vertical-average constant velocity","constant velocity model"):
+        return {"kind":"constant"},1.
+    num=_POSTSTACK_NUMBER
+    m=re.fullmatch(rf"constant(?: migration)? velocity(?: model)?(?: of|=)?\s*(?P<v>{num})\s*m/s",t)
+    if m: return {"kind":"constant","constant_m_s":float(m["v"])},1.
+    m=re.fullmatch(rf"(?P<pc>{num})\s*% of (?:the )?true(?: smooth)? velocity(?: model)?",t)
+    if m: return {"kind":"true"},float(m["pc"])/100.
+    m=re.fullmatch(rf"true(?: smooth)? velocity(?: model)? scaled by (?P<scale>{num})",t)
+    if m: return {"kind":"true"},float(m["scale"])
+    # Accept clear SI coefficient syntax for an independently prescribed affine
+    # model; arbitrary non-affine grids cannot be silently substituted.
+    m=re.fullmatch(rf"(?:custom )?affine velocity(?: model)? with (?:center-surface velocity of |v0\s*=\s*)(?P<v>{num})\s*m/s,? (?:and )?(?:vertical (?:velocity )?gradient of |gz\s*=\s*)(?P<gz>{num})\s*(?:s-1|1/s),? (?:and )?(?:lateral (?:velocity )?gradient of |gx\s*=\s*)(?P<gx>{num})\s*(?:s-1|1/s)",t)
+    if m: return {"kind":"affine","v0_m_s":float(m["v"]),"vertical_gradient_s_inv":float(m["gz"]),"lateral_gradient_s_inv":float(m["gx"])},1.
+    m=re.fullmatch(rf"(?:custom )?(?:depth-only|depth-dependent) velocity(?: model)? with (?:center-surface velocity of |v0\s*=\s*)(?P<v>{num})\s*m/s,? (?:and )?(?:vertical (?:velocity )?gradient of |gz\s*=\s*)(?P<gz>{num})\s*(?:s-1|1/s)",t)
+    if m: return {"kind":"depth_only","v0_m_s":float(m["v"]),"vertical_gradient_s_inv":float(m["gz"])},1.
+    raise ValueError("Specify true smooth velocity, laterally averaged velocity, constant velocity of N m/s, P% of true velocity, or custom affine/depth-dependent velocity with explicit SI coefficients. Non-affine grids are not supported by the common analytical benchmark.")
+
+def direct_poststack_case(prompt,evidence):
+    """Single-case benchmark request, retaining the previous forward setup."""
+    prose=_poststack_prose(prompt)
+    m=re.fullmatch(rf"(?:please )?(?:compare|benchmark|run) (?P<methods>.+?) for (?:the )?(?:lateral )?(?:velocity )?gradient(?: of|=)?\s*(?P<gx>{_POSTSTACK_NUMBER})\s*(?:s-1|1/s)(?: case)?(?:,)?(?:\s+using (?P<velocity>.+?))?\.?",prose)
+    if m is None: return None
+    if not evidence or evidence.get("action")!="poststack" or not evidence.get("effective_parameters"):
+        return Plan(action="clarify",message="First finish a poststack model or data-generation run so the selected gradient case has a defined geometry and acquisition. No computation ran. Alternatively use the structured poststack command with one lateral gradient.")
+    try:
+        params=PoststackConfig.model_validate(evidence["effective_parameters"]).model_dump(mode="json")
+        methods=_explicit_migration_methods(m["methods"])
+        background,scale=_explicit_migration_velocity(m["velocity"]) if m["velocity"] else (params["migration_velocity"],params["migration_velocity_scale"])
+        params.update(model_only=False,methods=methods,lateral_gradients_s_inv=[float(m["gx"])],
+                      migration_velocity=background,migration_velocity_scale=scale,pspi_sweep_references=[])
+        cfg=PoststackConfig.model_validate(params)
+    except (ValueError,TypeError) as exc:
+        return Plan(action="clarify",message="Cannot prepare the selected single-case benchmark. Nothing ran. "+str(exc))
+    return _poststack_plan(cfg,f"Selected one forward case: lateral gradient {m['gx']} s^-1. Reusing the last verified geometry/acquisition and the specified independent migration background. The section is deterministically regenerated.")
+
+def direct_poststack_continuation(prompt,evidence):
+    """The two documented follow-up stages reuse the last verified receipt's parameters."""
+    prose=_poststack_prose(prompt)
+    data=_POSTSTACK_DATA_TEMPLATE.fullmatch(prose)
+    compare=_POSTSTACK_COMPARE_TEMPLATE.fullmatch(prose)
+    if data is None and compare is None: return None
+    if not evidence or evidence.get("action")!="poststack" or not evidence.get("effective_parameters"):
+        return Plan(action="clarify",message="First finish a poststack model or data-generation run in this session. No computation ran.")
+    try:
+        params=PoststackConfig.model_validate(evidence["effective_parameters"]).model_dump(mode="json")
+        params["model_only"]=False
+        if data is not None:
+            params.update(lateral_gradients_s_inv=[float(x) for x in re.findall(_POSTSTACK_NUMBER,data["gx"])],
+                          methods=[],pspi_sweep_references=[])
+        else:
+            params.update(methods=list(POSTSTACK_METHODS),
+                          pspi_sweep_references=[int(x) for x in re.findall(_POSTSTACK_NUMBER,compare["refs"])])
+        cfg=PoststackConfig.model_validate(params)
+    except (ValueError,TypeError) as exc:
+        return Plan(action="clarify",message="The previous configuration cannot be continued safely. Nothing ran. "+str(exc))
+    return _poststack_plan(cfg,"Reusing exact geometry/acquisition parameters from the last verified poststack run; data are deterministically regenerated rather than loaded.")
+
+class PoststackRoute(Strict):
+    """Capability-specific wire schema: it cannot generate legacy or CO2 fields."""
+    action: Literal["poststack","clarify","answer","unsupported"]
+    message: str=Field(min_length=1,max_length=10000)
+    poststack: PoststackConfig | None=None
+    prepare_only: bool=True
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if (self.action=="poststack") != (self.poststack is not None):
+            raise ValueError("Only a poststack action may contain poststack parameters, and they are required.")
+        self.prepare_only=True
+        return self
+
+def plan_poststack_request(client,prompt,evidence,model_only_intent=False,data_only_intent=False):
+    """Narrow schema and one validated repair, without silently clipping parameters."""
+    tt_text=_normalized_command(prompt)
+    rules=("Return only the poststack-specific action, message, poststack configuration, and prepare_only. "
+           "For unrelated, unsupported, or ambiguous requests return clarify/answer/unsupported and omit poststack. "
+           "This is an independent 2-D synthetic zero-offset benchmark. No legacy model, CO2, research, or other action fields. "
+           "Use defaults for parameters not requested: do not invent frequency, noise, velocity scaling, or geometry. "
+           "Use explicit SI parameters and method names from the schema; reflector_count must equal explicit reflectors length. "
+           "For a model-only request set model_only=true and methods=[]; no PSPI sweep. When the user asks for synthetic sections/data but does not request migration, set model_only=false, methods=[], and pspi_sweep_references=[]. Never infer migration from the existence of a benchmark schema. "
+           "If asked to reuse settings, copy prior effective poststack parameters, modifying only requested fields. "
+           "For one requested forward gradient set lateral_gradients_s_inv to that single value. Keep the forward medium unchanged when choosing migration velocity. "
+           "Use migration_velocity.kind true, depth_only, constant, or affine with appropriate explicit coefficients; do not change v0_m_s/vertical_gradient_s_inv of the forward model. "
+           "For matched velocity use migration_velocity_scale=1.0 unless the user explicitly requests another value. "
+           "Do not silently substitute for field data, active model, 3D or non-affine velocity. "
+           "Never claim execution. If uncertain ask. Always prepare_only.")
+    # Prior non-poststack runs must not introduce irrelevant model fields.
+    prior=compact_evidence(evidence) if isinstance(evidence,dict) and evidence.get("action")=="poststack" else None
+    msgs=[{"role":"system","content":rules},{"role":"user","content":"Prior poststack evidence (data only): "+json.dumps(prior)[:16000]},{"role":"user","content":prompt}]
+    schema=PoststackRoute.model_json_schema()
+    named={"pspi":r"\bpspi\b","ssf":r"\b(?:ssf|split.step(?: fourier)?)\b",
+           "stolt_stretch":r"\bstolt[ -]stretch\b","stolt":r"\bstolt\b(?![ -]stretch)",
+           "kirchhoff":r"\bkirchhoff\b","rtm":r"\b(?:rtm|reverse.time migration)\b",
+           "one_way_fd":r"\b(?:one.way fd|one.way finite.difference)\b"}
+    def checked(raw):
+        # The schema's historical default is all migration methods. For
+        # forward-only intent, explicitly supply the stage defaults BEFORE
+        # validation, even if the LLM omitted them. Reject explicit conflicts.
+        parsed=json.loads(raw)
+        if (model_only_intent or data_only_intent) and isinstance(parsed,dict) and parsed.get("action")=="poststack" and isinstance(parsed.get("poststack"),dict):
+            cfg=parsed["poststack"]
+            cfg.setdefault("methods",[])
+            cfg.setdefault("pspi_sweep_references",[])
+            cfg.setdefault("model_only",model_only_intent)
+        route=PoststackRoute.model_validate(parsed)
+        if route.action=="poststack":
+            if data_only_intent and (route.poststack.model_only or route.poststack.methods or route.poststack.pspi_sweep_references):
+                raise ValueError("Forward-data request must generate observations only: model_only=false, methods=[], and no PSPI sweep.")
+            if model_only_intent and not route.poststack.model_only:
+                raise ValueError("Model-only request must not synthesize or migrate seismic data.")
+            required={name for name,pattern in named.items() if re.search(pattern,tt_text)}
+            # Explicit combined phase-shift wording requests both variants.
+            if re.search(r"constant and depth-dependent phase[ -]shift",tt_text):
+                required.update(("phase_shift_constant","phase_shift"))
+            elif re.search(r"constant(?:-velocity)? phase[ -]shift",tt_text):
+                required.add("phase_shift_constant")
+            elif re.search(r"phase[ -]shift",tt_text) and not re.search(r"phase[ -]shift plus interpolation",tt_text):
+                required.add("phase_shift")
+            if not required.issubset(route.poststack.methods):
+                raise ValueError("Requested methods omitted: "+", ".join(sorted(required-set(route.poststack.methods))))
+        if route.action=="poststack" and (model_only_intent or data_only_intent):
+            return _poststack_plan(route.poststack,"Validated stage-specific parameters. No migration was requested.")
+        return Plan(action=route.action,message=route.message,poststack=route.poststack,prepare_only=True)
+    raw=client.chat(msgs,schema)
+    try: return checked(raw)
+    except (ValidationError,ValueError,TypeError) as exc:
+        msgs += [{"role":"assistant","content":str(raw)[:4000]},
+                 {"role":"user","content":"Correct this response with the narrow schema. Respect the original request and default unspecified parameters. Do not clip invalid numbers or add unrelated fields. Error: "+str(exc)[:1200]}]
+        try:
+            p=checked(client.chat(msgs,schema))
+            p._protocol_note="The first poststack proposal failed validation; a corrected bounded proposal is ready for review. Nothing ran."
+            return p
+        except (ValidationError,ValueError,TypeError):
+            return Plan(action="clarify",message="Ollama did not produce a valid poststack-only configuration after a repair attempt. No computation was executed. Use the documented exact command:\n\n"+POSTSTACK_EXAMPLE)
+
 def direct_workspace_plan(prompt: str, research_available: bool=False, legacy_available: bool=False) -> Plan | None:
-    return direct_wavefield_plan(prompt,research_available,legacy_available) or direct_traveltime_plan(prompt,research_available,legacy_available) or direct_3d_plan(prompt) or direct_research_imaging_plan(prompt,research_available)
+    return direct_poststack_plan(prompt) or direct_wavefield_plan(prompt,research_available,legacy_available) or direct_traveltime_plan(prompt,research_available,legacy_available) or direct_3d_plan(prompt) or direct_research_imaging_plan(prompt,research_available)
 
 def explicit_legacy_context(prompt: str) -> bool:
     return bool(re.search(r"\b(?:legacy|geospec)\b",_normalized_command(prompt)))
@@ -539,7 +790,36 @@ def plan_research_followup(client,prompt,history,evidence):
 def plan_request(client: Ollama, prompt: str, history: list[dict], scenario: ScenarioSpec|None, evidence: dict|None, imaging_available: bool=False, research_available: bool=False):
     direct=direct_workspace_plan(prompt,research_available,scenario is not None)
     if direct is not None: return direct
+    case=direct_poststack_case(prompt,evidence)
+    if case is not None: return case
+    continuation=direct_poststack_continuation(prompt,evidence)
+    if continuation is not None: return continuation
     tt_text=_normalized_command(prompt)
+    # Do not hijack the pre-existing single-method poststack Kirchhoff workflow.
+    spectral_intent=bool(re.search(r"\b(?:stolt|pspi|split.step|ssf)\b",tt_text))
+    poststack_intent=bool(re.search(r"\bpost[ -]?stack\b",tt_text) and re.search(r"\b(?:benchmark|rtm|phase[ -]shift|one.way|compare migration methods)\b",tt_text))
+    # Distinct reflector geometry plus a smooth velocity gradient belongs to
+    # the poststack experiment, not the lithology/CO2 ScenarioSpec builder.
+    reflector_intent=bool(re.search(r"\b(?:reflecting interfaces|reflector geometry|reflectors)\b",tt_text)
+                         and re.search(r"\b(?:velocity gradient|center-surface velocity)\b",tt_text)
+                         and re.search(r"\b(?:model|geometry)\b",tt_text))
+    # Separate positive forward and migration intent. A lateral-gradient
+    # zero-offset data request is a poststack forward request even without
+    # reflector keywords or the optional "keep geometry" clause.
+    forward_intent=bool(re.search(r"\b(?:zero[- ]offset|synthetic seismic (?:sections?|data)|forward model(?:ing|ling)?)\b",tt_text))
+    positive_text=re.sub(r"\b(?:without (?:performing |running |applying )?(?:any )?migration|no migration|do not (?:perform |run |apply )?migration|do not migrate)\b","",tt_text)
+    migration_intent=bool(re.search(r"\b(?:migration|migrate|migrated|kirchhoff|stolt|pspi|rtm|ssf|phase[ -]shift|split.step|one.way)\b",positive_text))
+    gradient_forward=forward_intent and bool(re.search(r"\blateral (?:velocity )?gradients?\b",tt_text))
+    explicit_other_context=bool(re.search(r"\b(?:legacy|geospec|prestack|deepwave|3d|3-d|3-dimension(?:al)?|research (?:model|volume)|(?:active|current|existing) geological model)\b",tt_text))
+    poststack_forward=gradient_forward or (forward_intent and bool(evidence and evidence.get("action")=="poststack") and not explicit_other_context)
+    model_only_intent=reflector_intent and not forward_intent and not migration_intent
+    data_only_intent=(reflector_intent or poststack_forward) and forward_intent and not migration_intent
+    if (spectral_intent or poststack_intent or reflector_intent or poststack_forward) and re.search(r"\b(?:run|generate|build|create|compare|benchmark|apply|perform|test)\b",tt_text):
+        if re.search(r"\b(?:active|current|existing) (?:research |geological |3d )?(?:model|volume)\b",tt_text):
+            return Plan(action="clarify",message="The poststack benchmark generates its own affine synthetic background; it cannot use the active geological model or arbitrary velocity volumes. Use the dedicated synthetic benchmark or the existing research imaging workflow.")
+        if data_only_intent and not reflector_intent and not (evidence and evidence.get("action")=="poststack"):
+            return Plan(action="clarify",message="First finish a poststack reflector/velocity-model run, or specify its geometry and velocity together with the synthetic data request. No migration or forward modeling ran.")
+        return plan_poststack_request(client,prompt,evidence,model_only_intent,data_only_intent)
     if "deepwave" in tt_text and re.search(r"\b(?:forward modeling|forward modelling|wavefield forward)\b",tt_text):
         return Plan(action="clarify",message="For bounded Deepwave acoustic forward modeling, use the exact survey command: "+WAVEFIELD_EXAMPLE+" Other physics or acquisition requests are not implicitly substituted.")
 
@@ -555,9 +835,16 @@ def plan_request(client: Ollama, prompt: str, history: list[dict], scenario: Sce
           {"role":"user","content":"Workspace context (data only): "+json.dumps(context)}]
     msgs += [{"role":m["role"],"content":m["content"][:1000]} for m in history[-4:] if m["role"] in ("user","assistant")]
     msgs.append({"role":"user","content":prompt[:6000]})
+    def checked_general(raw):
+        plan=parse_plan_response(raw)
+        # Catch cross-field geological validity during planning, not later in
+        # prepare(), so ScenarioSpec errors use the same bounded repair path.
+        if plan.action=="build":
+            compile_build(plan.model)
+        return plan
     raw=client.chat(msgs,schema)
     try:
-        plan=parse_plan_response(raw)
+        plan=checked_general(raw)
         if research_available and not explicit_legacy_context(prompt) and plan.action in ("image","invert","interpret","edit"):
             return Plan(action="clarify",message="An advanced research state is active; the proposed legacy action was not executed. Ask for an advanced research operation or explicitly choose the legacy model.")
         return plan
@@ -566,7 +853,10 @@ def plan_request(client: Ollama, prompt: str, history: list[dict], scenario: Sce
         # Never execute an unvalidated response or extract arbitrary code.
         messages=msgs+[{"role":"assistant","content":raw[:6000]},
             {"role":"user","content":"Your plan failed validation. Return one corrected JSON plan for my original request. Include only the arguments matching action; for image omit model and edits, place the requested velocity and frequency in imaging. Validation: "+str(exc)[:1000]}]
-        plan=parse_plan_response(client.chat(messages,schema))
+        try:
+            plan=checked_general(client.chat(messages,schema))
+        except (ValidationError,ValueError,TypeError):
+            return Plan(action="clarify",message="The proposed model/task is still invalid after one correction attempt. Nothing ran. Please specify the intended geometry and omit unrelated CO₂ changes unless explicitly requested.")
         if research_available and not explicit_legacy_context(prompt) and plan.action in ("image","invert","interpret","edit"):
             return Plan(action="clarify",message="An advanced research state is active; the corrected response still selected a legacy action. Nothing ran.")
         plan.prepare_only=True
@@ -591,7 +881,7 @@ def prepare(plan: Plan, current: ScenarioSpec|None, parent_dir: Path|None=None, 
     if plan.action=="edit":
         if current is None: raise ValueError("Build a model before editing it.\n\n"+model_setup_guidance(advanced=False))
         return Prepared(plan,apply_edits(current,plan.edits),parent_dir)
-    if plan.action in ("benchmark","horizon"): return Prepared(plan,None)
+    if plan.action in ("benchmark","horizon","poststack"): return Prepared(plan,None)
     if plan.action in ("image","invert","interpret"):
         if current is None or parent_dir is None:
             if research_dir is not None:
@@ -747,6 +1037,10 @@ def execute(task: Prepared, root: Path) -> Run:
             if f.is_file() and f.stat().st_size<120000: evidence[name]=json.loads(f.read_text())
     elif task.plan.action=="horizon":
         evidence.update(horizon_case(task.plan.horizon_case,path))
+    elif task.plan.action=="poststack":
+        path.mkdir(exist_ok=False)
+        evidence.update(run_poststack(path,task.plan.poststack))
+        evidence.update(scope="Bounded synthetic common-data poststack reference; not field or production migration")
     elif task.plan.action=="research":
         previous=task.source_dir.resolve() if task.source_dir else None
         legacy=task.model_dir.resolve() if task.model_dir else None
@@ -783,7 +1077,7 @@ def execute(task: Prepared, root: Path) -> Run:
     evidence["run_id"]=path.name
     (path/"local-receipt.json").write_text(json.dumps(evidence,indent=2,allow_nan=False))
     local_verified=_write_manifest(path,{"action":task.plan.action,"run_id":path.name})
-    return Run(path,evidence,scenario,[name for name in FIGURES if (path/name).exists()]+[p.name for p in sorted(path.glob("research_*.png"))],sorted(set(original_verified+local_verified)))
+    return Run(path,evidence,scenario,[name for name in FIGURES if (path/name).exists()]+[p.name for p in sorted(path.glob("research_*.png"))]+[p.name for p in sorted(path.glob("poststack_*.png"))],sorted(set(original_verified+local_verified)))
 
 def summarize(client, prompt, run):
     safe=json.dumps({**compact_evidence(run.evidence),"model":run.evidence.get("model")},allow_nan=False)
