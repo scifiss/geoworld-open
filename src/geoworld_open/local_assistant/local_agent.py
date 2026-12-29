@@ -274,6 +274,20 @@ def model_setup_guidance(advanced: bool = True) -> str:
 def _normalized_command(prompt: str) -> str:
     return re.sub(r"\s+", " ", prompt.strip().lower().replace("×","x").replace("–","-").replace("‑","-").replace("−","-"))
 
+def _normalized_3d_command(prompt: str) -> str:
+    """Repair only unambiguous spelling aliases of known 3D parameter keys.
+
+    A copied manuscript can include a line number inside the word spacing,
+    e.g. "spac-431 ing m=20". Strip the embedded number ONLY in that
+    assignment key, never from numeric parameter values or other instructions.
+    This normalization is local to the 3D reference command, not the router.
+    """
+    text=_normalized_command(prompt)
+    text=re.sub(r"\bspac-\s*\d+\s+ing(?=\s+m\s*=)","spacing",text)
+    text=re.sub(r"\bspacing(?:\s+|_)m(?=\s*=)","spacing_m",text)
+    text=re.sub(r"\bfault(?:\s+|_)count(?=\s*=)","fault_count",text)
+    return text
+
 # Full matching deliberately excludes extra scientific operations and unsupported
 # custom geometry. A broader command is routed to the dedicated research schema.
 _FULL_3D = re.compile(
@@ -284,22 +298,27 @@ _FULL_3D = re.compile(
     r"generate the p-wave velocity, s-wave velocity, density, porosity, and geological facies volumes\. use random seed (?P<seed>\d+)\.?"
 )
 _SHORT_3D = re.compile(
-    r"(?:please )?build a(?: complex)?(?: stochastic)? 3d (?:geological|research) model\s*:\s*"
-    r"nx\s*=\s*(?P<nx>\d+)\s*,\s*ny\s*=\s*(?P<ny>\d+)\s*,\s*nz\s*=\s*(?P<nz>\d+)\s*,\s*"
-    r"spacing_m\s*=\s*(?P<spacing>\d+(?:\.\d+)?)\s*,\s*fault_count\s*=\s*(?P<faults>\d+)\s*,\s*seed\s*=\s*(?P<seed>\d+)\.?"
+    r"(?:please )?(?:build|create|construct|generate|make) a(?: complex)?(?: stochastic)? (?:3d|3-d|three-dimensional|three dimensional) (?:geological|research) model\s*:\s*"
+    r"nx\s*=\s*(?P<nx>[+-]?\d+)\s*,\s*ny\s*=\s*(?P<ny>[+-]?\d+)\s*,\s*nz\s*=\s*(?P<nz>[+-]?\d+)\s*,\s*"
+    r"spacing_m\s*=\s*(?P<spacing>[+-]?\d+(?:\.\d+)?)\s*,\s*fault_count\s*=\s*(?P<faults>[+-]?\d+)\s*,\s*seed\s*=\s*(?P<seed>[+-]?\d+)\.?"
 )
 def direct_3d_plan(prompt: str) -> Plan | None:
-    text=_normalized_command(prompt)
+    text=_normalized_3d_command(prompt)
     match=_FULL_3D.fullmatch(text) or _SHORT_3D.fullmatch(text)
     if not match: return None
     d=match.groupdict()
     fault_words={"zero":0,"one":1,"two":2,"three":3}
     fault_count=fault_words[d["faults"]] if d["faults"] in fault_words else int(d["faults"])
-    step=Step(kind="build3d",nx=int(d["nx"]),ny=int(d["ny"]),nz=int(d["nz"]),
-              spacing_m=float(d["spacing"]),fault_count=fault_count,seed=int(d["seed"]))
+    try:
+        step=Step(kind="build3d",nx=int(d["nx"]),ny=int(d["ny"]),nz=int(d["nz"]),
+                  spacing_m=float(d["spacing"]),fault_count=fault_count,seed=int(d["seed"]))
+    except ValidationError as exc:
+        return Plan(action="clarify",message="Invalid 3D reference model parameters. Nothing ran; no explicit value was clipped. "+str(exc))
     plan=Plan(action="research",message=f"Build the bounded stochastic 3D volume ({step.nx} × {step.ny} × {step.nz}, x × y × z) with {step.spacing_m:g} m cells and {step.fault_count} faults. Fold, thickness variation and sandstone lens use the existing synthetic reference geometry.",
               research=ResearchPlan(steps=[step]),prepare_only=True)
     plan._protocol_note="Recognized documented 3D research command directly; no legacy 2D or CO2 arguments are used. Review the exact parameters before execution."
+    if text!=_normalized_command(prompt):
+        plan._protocol_note+=" Normalized spacing/fault-count key spelling (including any embedded manuscript line number); the requested numerical values are unchanged."
     return plan
 
 class ResearchRoute(Strict):
@@ -322,7 +341,7 @@ def explicit_3d_parameters(prompt: str) -> dict:
     Only parse clearly named values or an explicitly ordered x/y/z tuple.
     Do not guess ambiguous dimensions, units or geometry.
     """
-    text=re.split(r"\b(?:then|followed by)\b",_normalized_command(prompt),maxsplit=1)[0]
+    text=re.split(r"\b(?:then|followed by)\b",_normalized_3d_command(prompt),maxsplit=1)[0]
     found={}
     def put(key,value):
         if key in found and found[key]!=value:
@@ -335,7 +354,7 @@ def explicit_3d_parameters(prompt: str) -> dict:
         for match in re.finditer(r"\b"+key+r"\s*=\s*(-?\d+)\b",text): put(key,int(match.group(1)))
     for match in re.finditer(r"\b(?:random )?seed\s+(?:of\s+)?(-?\d+)\b",text): put("seed",int(match.group(1)))
     for match in re.finditer(r"\b(?:grid spacing|cell spacing)\s+(?:of\s+)?(\d+(?:\.\d+)?)\s*m\b",text): put("spacing_m",float(match.group(1)))
-    for match in re.finditer(r"\bspacing_m\s*=\s*(\d+(?:\.\d+)?)\b",text): put("spacing_m",float(match.group(1)))
+    for match in re.finditer(r"\bspacing_m\s*=\s*([+-]?\d+(?:\.\d+)?)\b",text): put("spacing_m",float(match.group(1)))
     words={"zero":0,"one":1,"two":2,"three":3,"four":4,"five":5}
     for match in re.finditer(r"\b(zero|one|two|three|four|five|\d+)\s+faults?\b",text):
         value=match.group(1); put("fault_count",words[value] if value in words else int(value))

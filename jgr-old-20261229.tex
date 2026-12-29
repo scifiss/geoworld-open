@@ -1,0 +1,1459 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% AGUJournalTemplate.tex: this template file is for articles formatted with LaTeX
+%
+% This file includes commands and instructions
+% given in the order necessary to produce a final output that will
+% satisfy AGU requirements, including customized APA reference formatting.
+%
+% You may copy this file and give it your
+% article name, and enter your text.
+%
+% guidelines and troubleshooting are here: 
+
+%% To submit your paper:
+\PassOptionsToPackage{natbibapa}{apacite}
+\documentclass[draft]{agujournal2019}
+\usepackage{xr}
+\externaldocument{si_template_2019}
+
+
+
+ 
+\usepackage{url} %this package should fix any errors with URLs in refs.
+\usepackage{lineno}
+%\usepackage{natbib}
+\usepackage[inline]{trackchanges} %for better track changes. finalnew option will compile document with changes incorporated.
+\usepackage{soul}
+\usepackage{amsmath}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{amssymb}
+\DeclareUnicodeCharacter{0394}{$\Delta$}
+\linenumbers
+%%%%%%%
+% As of 2018 we recommend use of the TrackChanges package to mark revisions.
+% The trackchanges package adds five new LaTeX commands:
+%
+%  \note[editor]{The note}
+%  \annote[editor]{Text to annotate}{The note}
+%  \add[editor]{Text to add}
+%  \remove[editor]{Text to remove}
+%  \change[editor]{Text to remove}{Text to add}
+%
+% complete documentation is here: http://trackchanges.sourceforge.net/
+%%%%%%%
+
+\draftfalse
+
+%% Enter journal name below.
+%% Choose from this list of Journals:
+%
+% JGR: Atmospheres
+% JGR: Biogeosciences
+% JGR: Earth Surface
+% JGR: Oceans
+% JGR: Planets
+% JGR: Solid Earth
+% JGR: Space Physics
+% Global Biogeochemical Cycles
+% Geophysical Research Letters
+% Paleoceanography and Paleoclimatology
+% Radio Science
+% Reviews of Geophysics
+% Tectonics
+% Space Weather
+% Water Resources Research
+% Geochemistry, Geophysics, Geosystems
+% Journal of Advances in Modeling Earth Systems (JAMES)
+% Earth's Future
+% Earth and Space Science
+% Geohealth
+%
+% ie, \journalname{Water Resources Research}
+
+\journalname{JGR: Solid Earth}
+
+
+\begin{document}
+\pagestyle{plain}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  TITLE
+%
+% (A title should be specific, informative, and brief. Use
+% abbreviations only if they are defined in the abstract. Titles that
+% start with general keywords then specific terms are optimized in
+% searches)
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Example: \title{This is a test title}
+
+% \title{Basement-rooted fault zones structurally control the induced seismicity in West Texas}
+
+\title{GeoWorld: An Agentic AI Platform for Geological Modeling, Imaging, Inversion, and Interpretation}
+%\author[1-4]{Authors}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  AUTHORS AND AFFILIATIONS
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Authors are individuals who have significantly contributed to the
+% research and preparation of the article. Group authors are allowed, if
+% each author in the group is separately identified in an appendix.)
+
+% List authors by first name or initial followed by last name and
+% separated by commas. Use \affil{} to number affiliations, and
+% \thanks{} for author notes.
+% Additional author notes should be indicated with \thanks{} (for
+% example, for current addresses).
+
+% Example: \authors{A. B. Author\affil{1}\thanks{Current address, Antartica}, B. C. Author\affil{2,3}, and D. E.
+% Author\affil{3,4}\thanks{Also funded by Monsanto.}}
+
+% \authors{Jiachen Hu\affil{1}, Hongyu Yu\affil{1}, Yunfeng Chen\affil{1}, Fangxue Zhang\affil{1}, Xing Li\affil{2}, Fuhua Zheng\affil{3,4}, Haoran Meng\affil{3,4}, Yangkang Chen\affil{2}}
+
+
+\authors{
+Rebecca Shuang Gao\affil{1}, 
+Chao Li\affil{1},
+Sergey Fomel\affil{1},
+Yangkang Chen\affil{1,*}}
+
+
+\affiliation{1}{Jackson School of Geosciences, The University of Texas at Austin, Austin, Texas, 78713, USA} 
+
+
+% Corresponding author mailing address and e-mail address:
+
+% (include name and email addresses of the corresponding author.  More
+% than one corresponding author is allowed in this LaTeX file and for
+% publication; but only one corresponding author is allowed in our
+% editorial system.)
+
+% Example: \correspondingauthor{First and Last Name}{email@address.edu}
+
+\correspondingauthor{Yangkang Chen}{yangkang.chen@beg.utexas.edu}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% KEY POINTS
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%  List up to three key points (at least one is required)
+%  Key Points summarize the main points and conclusions of the article
+%  Each must be 140 characters or fewer with no special characters or punctuation and must be complete sentences
+
+% Example:
+% \begin{keypoints}
+% \item	List up to three key points (at least one is required)
+% \item	Key Points summarize the main points and conclusions of the article
+% \item	Each must be 140 characters or fewer with no special characters or punctuation and must be complete sentences
+% \end{keypoints}
+
+\begin{keypoints}
+\item GeoWorld translates natural-language scientific requests into validated, executable geoscientific workflows.
+\item GeoWorld integrates geological modeling, seismic imaging, seismic inversion, and multimodal geological interpretation.
+\item Persistent scientific context and traceable numerical execution enable interactive refinement, benchmarking, and reproducible investigation.
+
+\end{keypoints}
+
+
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%  ABSTRACT and PLAIN LANGUAGE SUMMARY
+%
+% A good Abstract will begin with a short description of the problem
+% being addressed, briefly describe the new data or analyses, then
+% briefly states the main conclusion(s) and how they are supported and
+% uncertainties.
+
+% The Plain Language Summary should be written for a broad audience,
+% including journalists and the science-interested public, that will not have 
+% a background in your field.
+%
+% A Plain Language Summary is required in GRL, JGR: Planets, JGR: Biogeosciences,
+% JGR: Oceans, G-Cubed, Reviews of Geophysics, and JAMES.
+% see http://sharingscience.agu.org/creating-plain-language-summary/)
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%% \begin{abstract} starts the second page
+
+\begin{abstract}
+Artificial intelligence (AI) is increasingly used in geoscience, yet most computational and benchmarking platforms remain workflow-centric, requiring users to explicitly construct models, configure experiments, select algorithms, and interpret results. We present GeoWorld, an agentic AI platform for geological modeling, seismic imaging, inversion, and geological interpretation that translates natural-language scientific requests into executable and reproducible workflows. As a geological AI agent, GeoWorld constructs and iteratively refines stochastic subsurface models, designs model-dependent seismic experiments, orchestrates imaging and inversion algorithms, and evaluates computational results against known geological structures and quantitative diagnostics. Its scientific capabilities encompass Kirchhoff migration, reverse-time migration, least-squares imaging, elastic contrast inversion, traveltime tomography, and full-waveform inversion. GeoWorld further integrates numerical and multimodal geological interpretation, enabling candidate structural identification, geological reasoning, and automated scientific reporting. Unlike conventional computational platforms that expose predefined tools or benchmarking frameworks centered on fixed models and tasks, GeoWorld maintains persistent scientific context and adapts computational experiments to evolving user objectives. Its open-core architecture supports both cloud-based interaction and independent local execution. By integrating language-model reasoning, validated scientific planning, explicit numerical computation, and traceable evidence, GeoWorld provides a foundation for interactive, reproducible, and agentic geoscientific investigation.
+
+\end{abstract}
+
+\section*{Plain Language Summary}
+Studying the Earth's subsurface often requires scientists to build geological models, simulate seismic waves, reconstruct underground structures, and interpret complex data. These tasks typically require specialized software and programming expertise. We introduce GeoWorld, an AI platform that allows scientists to perform these investigations through natural-language instructions. GeoWorld translates scientific questions into computational tasks, selects appropriate methods, executes numerical experiments, and helps interpret their results. Unlike conventional AI chatbots, GeoWorld connects language-based reasoning with explicit scientific calculations and preserves previous results for further investigation. Synthetic examples demonstrate its capabilities in geological modeling, seismic imaging, inversion, and geological interpretation. By making computational geoscience more interactive, accessible, and reproducible, GeoWorld offers a new approach to AI-assisted scientific discovery.
+
+% GeoWorld: An Agentic AI Platform for Geological Modeling, Imaging, Inversion, and Interpretation
+% Introduction. Compatible with AGU's author-year/natbib citation commands.
+% Companion bibliography: GeoWorld_Introduction_References.bib.
+\section{INTRODUCTION}
+\label{sec:introduction}
+
+% Understanding the Earth's subsurface requires the integration of
+% geological knowledge, geophysical observations, physical modeling,
+% and numerical computation. In a typical seismic investigation,
+% geoscientists construct a geological model, assign elastic
+% properties, design an acquisition experiment, simulate seismic
+% responses, reconstruct subsurface structures through imaging or
+% inversion, and interpret the resulting images in their geological
+% context. These operations are rarely independent. For example,
+% uncertainty in the velocity model influences the positioning of
+% reflectors, whereas an interpreted fault or stratigraphic boundary
+% may motivate a revision of the initial model and a new numerical
+% experiment. The resulting scientific process is inherently
+% iterative and hypothesis-driven. Nevertheless, the computational
+% tools used to perform these operations are often organized around
+% individual numerical methods, and the responsibility for connecting
+% them into a coherent scientific investigation largely remains with
+% the researcher.
+
+Substantial progress has been made in developing open-source
+geoscientific software. GemPy provides implicit and stochastic
+geological modeling \citep{delavarga2019gempy}, SimPEG offers a
+modular framework for geophysical simulation and parameter estimation
+\citep{cockett2015simpeg}, Madagascar supports multidimensional data
+processing and reproducible numerical experimentation
+\citep{fomel2013madagascar}, and Devito and Deepwave facilitate
+wave-equation modeling, imaging, and inversion
+\citep{louboutin2019devito,richardson2026deepwave}.
+These developments build upon a substantial body of physical and
+computational theory, including elastic-wave propagation and
+reflection coefficients \citep{aki1980quantitative,shuey1985simplification},
+reverse-time migration (RTM) \citep{baysal1983rtm},
+least-squares migration \citep{nemeth1999lsm}, and full-waveform
+inversion (FWI) \citep{tarantola1984inversion,virieux2009fwi}.
+Standardized synthetic models such as Marmousi have also played an
+important role in understanding the behavior of imaging and velocity
+estimation methods under complex geological conditions
+\citep{versteeg1994marmousi}. More recently, deep learning has
+enabled new forms of seismic interpretation, including automated
+fault segmentation \citep{wu2019faultseg}. These advances provide
+essential building blocks for computational geoscience, but even
+when the algorithms are readily accessible, researchers must still
+decide which methods to apply, configure the experiments, manage the
+intermediate results, and evaluate whether the outcomes address their
+scientific questions.
+
+The emergence of large language models (LLMs) opens a complementary
+direction in artificial intelligence (AI): the use of language
+models as agents that interact with external tools and environments
+rather than as stand-alone predictors or text generators.
+\citet{yao2023react} introduced a framework that interleaves
+reasoning and actions, while \citet{schick2023toolformer} investigated
+the ability of language models to learn when and how to invoke
+external tools. Feedback-based refinement can improve subsequent
+decisions without updating the underlying model parameters
+\citep{shinn2023reflexion}. Frameworks such as AutoGen facilitate
+the coordination of multiple agents \citep{wu2024autogen}, and
+SWE-agent demonstrates how appropriately designed interfaces can
+enable agents to operate within software-engineering environments
+\citep{yang2024sweagent}. At the same time, evaluations such as
+AgentBench reveal persistent challenges in instruction following,
+long-horizon reasoning, and reliable decision-making
+\citep{liu2024agentbench}. These studies suggest that the usefulness
+of an agent depends not only on the language model itself, but
+also on the design of the tools, execution environment, feedback
+mechanisms, and constraints that govern its actions.
+
+Agentic approaches have increasingly been investigated in scientific
+research. Coscientist combines language-model reasoning with
+experimental tools to plan and perform chemical experiments
+\citep{boiko2023coscientist}, whereas ChemCrow integrates
+specialized chemistry tools with an LLM to support chemical design
+and synthesis \citep{bran2024chemcrow}. The AI Scientist explores
+automated research workflows that extend from idea generation to
+computational experiments and scientific writing
+\citep{lu2024aiscientist}, and the AI co-scientist framework
+investigates the collaborative generation and evaluation of research
+hypotheses \citep{gottweis2025coscientist}. These studies illustrate
+the potential for computational agents to support scientific
+investigations beyond isolated prediction tasks. However,
+successful execution of a computational workflow does not by itself
+establish the scientific validity of its results. In geophysics,
+in particular, the appropriateness of the physical assumptions,
+the numerical discretization, the acquisition geometry, and the
+nonuniqueness of the inverse problem must remain explicit.
+
+Early developments in geoscientific LLMs have focused on acquiring
+and applying domain knowledge. Examples include K2 and GeoGalactica,
+which investigate domain-adapted language models for geoscience
+\citep{deng2023k2,lin2024geogalactica}. GeoGPT extends this
+direction toward agentic geospatial analysis by connecting
+natural-language requests with established geographic information
+system operations \citep{zhang2024geogpt}. Such approaches improve
+access to specialized knowledge and computational capabilities, but
+geological modeling and seismic inversion introduce additional
+requirements: an explicit representation of a subsurface model,
+consistency between geological structures and physical properties,
+numerical operators that respect their underlying assumptions,
+and quantitative evaluation of results against observations or
+reference models.
+
+Several recent studies have directly explored agentic systems in
+geophysics. \citet{ren2025seismoagent} developed an interactive
+assistant for seismic wave simulation with SPECFEM using the Model
+Context Protocol (MCP), connecting natural-language instructions
+to simulation configuration, execution, and visualization.
+TRACE investigates multi-agent physical reasoning for seismological
+problems \citep{liu2026trace}, TREMORS addresses seismic data
+acquisition across data centers \citep{hill2026tremors}, and
+QuakeMind provides an MCP-based ecosystem for agent-orchestrated
+seismological workflows \citep{chai2026quakemind}. Agentic interfaces
+have also been investigated for probabilistic seismic hazard and
+risk analysis \citep{vemula2026hazard}. In exploration and
+environmental geophysics, GeoAgent uses contract-constrained
+execution to orchestrate seismic-processing operators
+\citep{fang2026geoagent}, a generalizable geophysical agent
+workflow connects computational operations for subsurface hydrology
+\citep{chen2026gagaw}, and GeoSAGE integrates geological reasoning
+with joint gravity and magnetic inversion results
+\citep{fang2027geosage}. Collectively, these studies establish the
+relevance of agentic AI to geophysical computation and emphasize
+the importance of coupling language-model reasoning with
+domain-specific tools. They also motivate complementary research
+on how different types of geophysical investigations can share a
+common geological representation and retain scientific context
+across modeling, simulation, inversion, and interpretation.
+
+Here we present GeoWorld, an agentic AI platform for geological
+modeling, seismic imaging, geophysical inversion, and geological
+interpretation. GeoWorld is designed to translate a user's scientific
+intent, expressed through natural language and accompanied where
+appropriate by data and numerical preferences, into an inspectable
+and executable geoscientific workflow. A geological model is not
+treated simply as the final product of a modeling program, but as
+an evolving scientific object that provides context for subsequent
+numerical experiments. Its geometry, physical properties, generated
+observations, and associated results can be reused during successive
+interactions. For example, a researcher may first request a faulted
+and folded model, then investigate the effect of migration-velocity
+errors on its seismic image, estimate selected subsurface
+parameters from synthetic observations, and assess whether the
+resulting interpretation is consistent with the original structures.
+A subsequent question may revise the model or experimental
+configuration without requiring the entire investigation to be
+specified again.
+
+A central design principle of GeoWorld is the separation of
+semantic reasoning from scientific computation. The language model
+interprets the request, proposes a structured plan, and assists
+with explanation and refinement; explicit numerical operators
+perform the scientific calculations. Typed contracts define the
+permitted operations and their inputs and outputs, and validation
+is used to reject incompatible parameters or missing prerequisites
+before execution. This design seeks to reduce the risk of plausible
+but unsupported numerical answers generated directly by an LLM.
+GeoWorld Open \citep{geoworld2026} provides public scientific
+contracts, reference operators, benchmark specifications, and
+conformance infrastructure. Its documented reference science
+includes the Ricker wavelet \citep{ricker1953wavelet}, standard
+reflection physics \citep{aki1980quantitative,sheriff2002dictionary},
+and a version-pinned Deepwave Marmousi~1 forward-modeling and RTM
+reference \citep{richardson2026deepwave,versteeg1994marmousi}.
+The upstream numerical examples are distinguished from GeoWorld's
+benchmark infrastructure and are not presented as newly developed
+methods. Recording executable configurations, software versions,
+and available artifact provenance follows established principles
+of reproducible computational research \citep{sandve2013reproducible}.
+
+The contributions of this study are fourfold. First, we introduce
+a shared agentic framework in which geological descriptions,
+physical property models, observations, and numerical results
+provide persistent context for interactive scientific workflows.
+This enables model-dependent experiments rather than restricting
+the user to a fixed benchmark or a predetermined sequence of tools.
+Second, we organize four complementary applications within this
+framework: geological model construction and refinement; seismic
+forward modeling and comparative imaging; geophysical parameter
+estimation; and assisted geological interpretation and reporting.
+The local application design covers stochastic three-dimensional
+property models, Kirchhoff and wave-equation imaging experiments,
+linearized elastic reflectivity inversion and other bounded inversion
+examples, and candidate structural interpretation with report
+generation. The dimensionality and physical assumptions of each
+numerical operator are specified separately; a three-dimensional
+geological representation does not imply that every operator
+performs three-dimensional simulation or inversion.
+The scientific algorithms are established methods, while the
+contribution lies in their conditional selection, configuration,
+integration, and evaluation within a common workflow. Third, we
+develop a contract-based approach that links natural-language
+requests to validated numerical execution and documented evidence,
+supporting human oversight, iterative refinement, and reproducible
+experiments. Fourth, we adopt complementary cloud and local
+deployment architectures. The cloud-based GeoWorld Studio connects
+a web interface to protected production services, whereas the
+GeoWorld Local Assistant is designed to use locally hosted language
+models (for example, through Ollama) and bounded numerical implementations without requiring
+the remote semantic service. This architecture provides a path for
+scientific experimentation with different language models,
+computational resources, and deployment requirements.
+
+GeoWorld aims to reduce the manual effort
+required to connect geological hypotheses, numerical methods, and
+their observable consequences, while keeping scientific assumptions
+and evidence available for examination. In the following sections,
+we describe the architecture and agentic protocols, introduce the
+four scientific applications, present numerical and interpretation
+demonstrations, and discuss reproducibility, reliability, and the
+limitations of the current implementations. In particular, we
+distinguish the correctness of numerical operators from the
+reliability of language-model planning, and treat the extension of
+the system to more complex field-data investigations as a separate
+validation challenge.
+
+
+\section{METHODS}
+
+\subsection{Agentic Scientific Computing Framework}
+\label{sec:agentic_framework}
+
+GeoWorld is designed as an agentic scientific computing platform
+that integrates natural-language interaction, geological
+representation, scientific reasoning, and numerical computation.
+Unlike conventional computational platforms, in which users
+explicitly configure individual algorithms and processing
+sequences, GeoWorld allows users to formulate scientific
+objectives in natural language and interactively translate these
+objectives into executable computational workflows.
+
+The fundamental principle of GeoWorld is to separate scientific
+intention from numerical implementation. A language model
+interprets the user's request, identifies relevant scientific
+capabilities, and proposes a structured computational workflow,
+whereas specialized numerical or machine-learning algorithms
+perform the actual scientific computation. This separation
+allows the flexibility of language-model reasoning to be
+combined with the mathematical rigor and reproducibility of
+established computational methods.
+
+At conversational turn $t$, we express the interpretation of
+a scientific request as
+\begin{equation}
+    P_t =
+    \mathcal{A}_{\theta}
+    (Q_t, H_t, W_t, E_t; \mathcal{C}),
+    \label{eq:agentic_planning}
+\end{equation}
+where $Q_t$ denotes the user's request, $H_t$ represents the
+relevant interaction history, $W_t$ describes the current
+geological or scientific state, $E_t$ represents available
+computational evidence, and $\mathcal{C}$ denotes the set of
+available scientific capabilities and their associated contracts.
+The agent $\mathcal{A}_{\theta}$ produces a proposed execution
+plan $P_t$, rather than directly generating a numerical
+scientific result.
+
+The proposed plan is subsequently validated and translated into
+computational inputs through
+\begin{equation}
+    U_t = \mathcal{V}(P_t,W_t),
+\end{equation}
+where $\mathcal{V}$ represents scientific and computational
+validation. The corresponding scientific workflow is then
+executed as
+\begin{equation}
+    R_t = \mathcal{F}_{P_t}(U_t),
+\end{equation}
+where $\mathcal{F}_{P_t}$ denotes the selected scientific
+operators and $R_t$ represents their computed outputs.
+
+The resulting geological models, simulated observations,
+images, inversion results, and diagnostic information provide
+evidence for subsequent scientific interpretation. When an
+operation modifies the geological representation, a successful
+execution can also produce an updated scientific state for
+subsequent investigations. GeoWorld therefore establishes an
+iterative interaction between scientific reasoning, computation,
+and evidence-based interpretation, rather than treating each
+user request as an independent computational task.
+
+To accommodate different computational environments, data
+governance requirements, and scientific applications, GeoWorld
+is designed around complementary cloud-connected and local
+deployment architectures. Both architectures follow the same
+general principle of separating language-model reasoning from
+explicit scientific computation, while differing in the
+location of inference, workflow orchestration, and available
+numerical capabilities.
+
+\subsection{Geological World Representation and Scientific Contracts}
+\label{sec:geological_world}
+
+A central component of GeoWorld is the representation of
+geological systems as structured scientific objects that can
+be constructed, queried, modified, and evaluated through
+computational workflows. Rather than relying exclusively on
+natural-language descriptions or unstructured numerical
+arrays, GeoWorld introduces a semantic representation that
+connects geological entities, physical properties, geometrical
+relationships, numerical representations, and observations.
+
+The public World Kernel comprises eight fundamental concepts:
+World, Entity, Relation, Representation, Field, WorldState,
+Observation, and Provenance. Together, these concepts distinguish
+persistent geological objects from their numerical
+representations, evolving physical states, and observational
+evidence. For example, a reservoir can be represented as a
+geological entity associated with structural geometry and
+spatially distributed physical properties, while different
+pressure or saturation distributions describe its possible
+states. Seismic or well-log measurements constitute observations
+of the geological system rather than its complete physical state.
+
+Geological specifications (GeoSpec) provide a structured
+description of modeling inputs, including geometry, geological
+units, physical properties, discretization parameters, and
+scientific assumptions. These specifications establish a
+communication mechanism between the agentic reasoning layer and
+the numerical modeling and simulation modules.
+
+Scientific capabilities are similarly described through typed
+contracts that specify their required inputs, expected outputs,
+physical units, applicability conditions, and computational
+assumptions. Such contracts provide an explicit mechanism for
+integrating heterogeneous scientific algorithms while reducing
+ambiguities in the interpretation of natural-language requests.
+
+The separation between geological representation and scientific
+capabilities allows multiple computational methods to operate
+on compatible descriptions of the subsurface. This organization
+also provides a foundation for maintaining relationships between
+geological hypotheses, numerical predictions, observational
+evidence, and scientific interpretations throughout an iterative
+investigation.
+
+The availability and extent of these relationships depend on the
+scientific workflow being executed. The public World Kernel
+provides the semantic and computational contracts for such
+integration, while individual capabilities retain their own
+scientific assumptions and implementation-specific requirements.
+
+
+\subsection{Open-Core Architecture and Cloud Deployment}
+\label{sec:cloud_architecture}
+
+GeoWorld adopts an open-core architecture that separates its
+scientific standards, reference implementations, and user
+interfaces from its production scientific and agentic services
+(Fig.~\ref{fig:geoworld_cloud}). This architecture is designed
+to accommodate heterogeneous scientific algorithms and
+computational environments while maintaining consistent
+interfaces for scientific representation, workflow execution,
+and provenance.
+
+The public repository, GeoWorld Open\footnote{
+\url{https://github.com/scifiss/geoworld-open}}, provides the
+software development kit (SDK), World Kernel, geological
+specifications, typed scientific contracts, reference
+implementations, benchmarks, conformance tests, and the Studio
+client. The protected backend implements production agentic
+reasoning, advanced scientific capabilities, computational
+orchestration, and project services. Communication through
+standardized application programming interfaces (APIs) allows
+compatible scientific methods to be incorporated without
+requiring access to the internal implementation of the
+production system.
+
+GeoWorld Studio\footnote{
+\url{https://geoworld-studio.onrender.com/}} provides a
+browser-based interface deployed on Render, a managed cloud
+application hosting platform. The deployment architecture
+separates version-controlled software development from
+application operation, enabling the user interface and backend
+services to be maintained and updated independently. Integration
+with GitHub facilitates automated redeployment, while the
+managed hosting environment provides web-serving infrastructure
+and secure HTTPS communication. Users can therefore access
+supported geological and geophysical workflows without installing
+the complete computational platform on their personal computers.
+
+During a scientific investigation, users submit natural-language
+requests, geological constraints, data, and modeling preferences
+through Studio. The protected backend interprets the requests,
+constructs and validates structured execution plans, and invokes
+the corresponding numerical or machine-learning capabilities.
+The resulting geological models, simulated observations, seismic
+images, inversion outputs, interpretations, and associated
+provenance are returned to Studio for visualization and
+iterative refinement.
+
+This architecture decouples user interaction, language-model
+reasoning, scientific workflow orchestration, and numerical
+execution. Individual components can consequently be extended
+without requiring a complete redesign of the platform.
+Lightweight scientific workflows may be executed using
+general-purpose computing resources, whereas computationally
+intensive methods, such as three-dimensional seismic imaging
+and full-waveform inversion, can in principle be delegated to
+external GPU or high-performance computing resources.
+
+Public capability specifications, benchmark implementations,
+and provenance records provide a foundation for interoperability
+and reproducibility. Nevertheless, scientific results generated
+by protected implementations require method-specific
+documentation and independent validation.
+
+Although cloud deployment reduces local installation and
+computational requirements, dependence on hosted language
+models and remote execution services may introduce additional
+constraints related to service availability, computational cost,
+and data governance. To complement the cloud architecture,
+GeoWorld also provides a local conversational assistant that
+couples on-device language-model reasoning with independently
+executable scientific workflows.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/GeoWorld_Cloud_Architecture.pdf}
+    \caption{Open-core architecture and cloud deployment of
+    GeoWorld. (a) Conceptual deployment architecture connecting
+    version-controlled public source code, the Render-managed
+    web service, and protected production implementations.
+    (b) Runtime interaction among the geoscientist, GeoWorld
+    Studio, and the protected scientific backend. Public
+    geological representations and scientific contracts provide
+    consistent interfaces for workflow validation, computational
+    capability integration, and provenance. Solid arrows indicate
+    deployment or runtime communication, whereas dashed arrows
+    indicate conceptual release or contract-level relationships.
+    External GPU and high-performance computing resources
+    represent optional extensions rather than verified components
+    of the current deployment.}
+    \label{fig:geoworld_cloud}
+\end{figure*}
+
+% Requires graphicx, amsmath, natbib, url; bibliography entries supplied separately.
+% Use figure rather than figure* for a single-column layout.
+\subsection{GeoWorld Local Assistant and On-Device Computing}
+\label{sec:local_assistant}
+
+Complementary to the cloud-connected Studio interface,
+GeoWorld introduces a Local Assistant that enables agentic
+scientific computing using locally hosted large language
+models (LLMs) and independently executable scientific
+capabilities (Fig.~\ref{fig:geoworld_local}). The local
+architecture is motivated by the need for computational
+independence, reduced dependence on remote services, greater
+control over data transmission, and a flexible development
+environment for researchers. It also provides a practical
+mechanism for experimenting with different language models
+without changing the underlying scientific algorithms.
+
+The Local Assistant integrates a Streamlit-based conversational
+interface with an Ollama-based inference service and the public
+GeoWorld scientific software library. Ollama provides a local
+runtime for executing downloadable language models. The
+assistant communicates with this runtime through standardized
+HTTP APIs, allowing available models to be discovered and
+selected according to computational resources and scientific
+requirements. Following installation and model download,
+supported workflows can be performed without accessing the
+hosted GeoWorld backend or a remote language-model service,
+provided that the selected model executes locally.
+
+The agentic workflow follows the general computational
+framework described in Section~\ref{sec:agentic_framework}.
+Natural-language requests and relevant interaction context
+are supplied to the local LLM, which generates a structured
+task conforming to a predefined JSON schema. The resulting
+task specifies the requested operation, model parameters,
+modifications to an existing geological specification, or
+the scientific benchmark to be executed. Requests involving
+conceptual questions, unresolved ambiguities, or unsupported
+operations are handled separately from executable numerical
+tasks.
+
+The structured task is subsequently validated against the
+corresponding GeoSpec and scientific constraints. For modeling
+tasks, validation includes geometrical consistency, physical
+parameter ranges, grid dimensions, and applicable computational
+limits. The validated specification is presented to the user
+for review before execution, although automatic execution
+can be enabled for bounded workflows. The scientific
+computation is performed by explicit GeoWorld operators rather
+than by arbitrary numerical code generated by the LLM.
+
+An important feature of the Local Assistant is its support
+for contextual geological model refinement. Instead of
+constructing independent models for successive requests,
+the assistant retains the active geological specification
+and associated numerical results within the current session.
+A follow-up instruction, such as changing the porosity of a
+reservoir layer or modifying the dip of a fault, is translated
+into explicit parameter-level modifications of the existing
+specification. The revised model is validated and recomputed,
+with numerical comparisons generated for selected physical
+fields when the original and modified models share the same
+spatial grid. This organization facilitates controlled
+scientific experiments in which individual geological
+hypotheses can be investigated through conversation.
+
+The numerical results are stored together with figures,
+scientific assumptions, execution information, and artifact
+integrity records. A compact representation of the computed
+evidence can subsequently be supplied to the local LLM for
+scientific interpretation. The numerical outputs remain
+accessible independently of the success of the final
+language-model explanation, preserving the distinction between
+scientific computation and interpretive reasoning.
+
+The graphical interface comprises three coordinated regions:
+a configuration panel for selecting local language models
+and computational preferences, a conversational panel for
+scientific requests and follow-up instructions, and a scientific
+workspace for reviewing validated inputs, visualizing numerical
+results, and accessing downloadable evidence. The current
+implementation supports bounded geological modeling, simplified
+seismic forward modeling, linearized amplitude-versus-offset
+(AVO) calculations, synthetic CO$_2$ monitoring, structural
+and pressure-state benchmarks, and synthetic horizon tracking.
+Manual benchmark controls also allow reference scientific
+computations to be executed when the local LLM is unavailable.
+
+The principal contribution of the Local Assistant is the
+integration of on-device language reasoning with validated
+scientific execution and contextual geological refinement.
+Rather than duplicating the production capabilities of the
+cloud backend, it provides an independently deployable
+environment for scientific exploration, reproducible reference
+experiments, and the development of new agentic computational
+capabilities.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/GeoWorld_Local_Assistant_Interface.pdf}
+    \caption{GeoWorld Local Assistant for on-device agentic
+    scientific computing. (a) Schematic representation of the
+    implemented interface, including local LLM configuration,
+    conversational interaction, and a scientific workspace for
+    model specifications, numerical results, and computational
+    evidence. The displayed P-wave velocity model and
+    depth-domain synthetic seismic section are computed using
+    GeoWorld reference operators for a three-layer faulted
+    geological model; the displayed conversation is illustrative.
+    (b) Local execution protocol connecting schema-constrained task
+    interpretation, scientific validation, numerical computation,
+    evidence extraction, and subsequent LLM-assisted interpretation.
+    Successful computations provide contextual information for
+    iterative geological refinement, while manual benchmark
+    execution remains available independently of the LLM.}
+    \label{fig:geoworld_local}
+\end{figure*}
+
+
+The cloud-connected and local architectures therefore provide
+complementary access to the GeoWorld scientific framework.
+The agentic nature of the platform is not determined solely
+by the choice or deployment location of the language model,
+but by its ability to connect scientific intentions with
+structured geological representations, validated computational
+capabilities, and numerical evidence. In the following
+subsections, we describe the application of this framework
+to geological modeling, seismic imaging, inversion,
+and geological interpretation.
+
+
+% \begin{figure}[htb!]
+% \centering
+% \includegraphics[width=0.8\textwidth]{Fig/CFS.png}
+% \caption{(a) Focal mechanisms analyzed in this study. (b) A Mohr–Coulomb stress diagram in which shear stress is plotted against effective normal stress, where many focal mechanisms from the TexNet earthquake catalog are represented by blue circles distributed across the stress space, while three major events are highlighted with distinct colors to emphasize their positions relative to the Mohr–Coulomb failure envelope and to illustrate how the stress states associated with these large earthquakes compare with the broader population of seismic events. }
+% \label{fig:cfs}
+% \end{figure}
+
+
+% Insert after the preceding METHODS subsections.
+% Requires graphicx, amsmath, url (or hyperref). Copy Fig/ into project root.
+% All numerical results correspond to the included run receipts and arrays.
+% No field-data validation is claimed; consider renaming the demonstration
+% section until an independently validated field example has been added.
+
+\subsection{Agentic Geological Modeling}
+\label{sec:agentic_modeling}
+
+GeoWorld treats geological modeling as a constrained construction problem in which a natural-language specification is translated into a typed, executable description of the subsurface. A user can specify the spatial domain, grid spacing, lithological succession, structural configuration and physical properties, or request modification of an existing model. The language model interprets the intended operation and populates the scientific contract, whereas the geological fields are constructed by numerical operators. This separation makes the construction assumptions inspectable and allows the numerical experiment to be repeated independently of the language model (Fig.~\ref{fig:agentic_geological_modeling}).
+
+The local assistant supports two-dimensional layered models with analytic folds and faults, and stochastic three-dimensional volumes constructed on a regular grid. The latter use spatially varying, nonintersecting stratigraphic interfaces of the form
+\begin{equation}
+ H_k(x,y)=H_{k-1}(x,y)+\Delta h_k(x,y),\qquad \Delta h_k>0,
+\end{equation}
+where $\Delta h_k$ is the prescribed positive thickness of the $k$th layer. Folding is introduced through smooth coordinate displacement, and planar faulting through piecewise vertical offsets. A lenticular body introduces additional lateral heterogeneity. A seeded spatially correlated perturbation represents within-facies property variability. Nominal facies-dependent properties are assigned and perturbed to generate $V_P$, $V_S$, density $\rho$, porosity $\phi$, facies and reference fault indicators.
+
+This construction is intended to generate controlled, interpretable synthetic cases rather than simulate deposition or derive calibrated rock properties. An accepted model is persisted as a numerical state, enabling subsequent imaging and inversion operations to reuse the same realization. This is particularly important for controlled benchmarks in which differences between methods should not be confounded by unintended changes in geological geometry or physical properties.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/GeoWorld_Agentic_Geological_Modeling.pdf}
+    \caption{Agentic geological modeling and interactive
+    refinement in GeoWorld.
+    (a) Initial geological model construction from a
+    natural-language description of folded and faulted strata.
+    (b) Interactive refinement through the introduction of
+    an additional fault and a sandstone lens.
+    (c) Shared three-dimensional geological representation.
+    (d) Spatially consistent S-wave velocity, density, and
+    geological facies associated with the updated model.
+    The evolving geological model provides a common scientific
+    context for subsequent seismic modeling, imaging,
+    inversion, and interpretation. Models shown are illustrative
+    synthetic realizations.}
+    \label{fig:agentic_geological_modeling}
+\end{figure*}
+
+\subsection{Agentic Seismic Forward Modeling and Imaging}
+\label{sec:agentic_imaging}
+
+GeoWorld connects seismic forward modeling and imaging with the active geological model. The user may specify the source frequency, method, migration velocity and parameters controlling iterative imaging. The agent prepares a validated execution plan, invokes the corresponding operators and returns synthetic observations, images and diagnostics. The open package includes reflectivity-based modeling, while the local research extension implements zero-offset depth migration, heterogeneous prestack Kirchhoff migration and acoustic wave-equation imaging (Fig.~\ref{fig:gw_m02}).
+
+In the prestack reference experiment, first-arrival traveltimes $T_s(\mathbf{x})$ and $T_r(\mathbf{x})$ from the source and receiver to a grid point $\mathbf{x}$ are approximated by shortest paths on a symmetric 16-direction graph. Edge costs are determined from path lengths and mean endpoint slowness. A synthetic trace is produced by distributing the contributions of signed impedance reflectivity $r(\mathbf{x})$ at the summed traveltime,
+\begin{equation}
+ d_{sr}(t)\simeq w(t)*\sum_{\mathbf{x}}r(\mathbf{x})
+ \delta[t-T_s(\mathbf{x})-T_r(\mathbf{x})],
+\end{equation}
+where $w$ is a Ricker wavelet and $*$ denotes temporal convolution. Migration sums linearly interpolated data at the predicted source--receiver traveltimes,
+\begin{equation}
+ I_K(\mathbf{x})=\sum_{s,r}d_{sr}
+ \left[T_s^{(m)}(\mathbf{x})+T_r^{(m)}(\mathbf{x})\right],
+\end{equation}
+where $(m)$ denotes the migration model. The operator does not include true-amplitude weighting, anti-aliasing or a production eikonal solver.
+
+For wave-equation imaging, the local assistant implements a two-dimensional constant-density acoustic finite-difference solver with a damping sponge and a time-stepping stability check. In continuous notation, the acoustic wavefield satisfies
+\begin{equation}
+ \partial_t^2 u=V_P^2\nabla^2u+q,
+\end{equation}
+where $q$ is the source. An exact discrete linearization of the implemented recurrence defines a Born operator $\mathbf{L}$ with respect to $c=(V_P/V_{\rm ref})^2$, where $V_{\rm ref}=3000$~m/s. Reverse-time migration (RTM) is the discrete adjoint image $\mathbf{L}^{\mathsf{T}}\mathbf{d}_B$, whereas least-squares RTM (LSRTM) approximately solves
+\begin{equation}
+ \min_{\delta\mathbf{c}}\frac12
+ \|\mathbf{L}\delta\mathbf{c}-\mathbf{d}_B\|_2^2
+\end{equation}
+using conjugate gradients for least squares. The controlled experiment generates matched Born data $\mathbf{d}_B$ from the reference perturbation and retains the nonlinear finite-difference scattering separately. The graph-based and wave-equation branches share geology but use different data and reference quantities; direct RTM--LSRTM comparisons are restricted to their shared Born experiment.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_m02_imaging.pdf}
+\caption{Two complementary imaging branches. The graph-traveltime branch supplies prestack data for Kirchhoff migration; the acoustic finite-difference branch supplies matched Born data for discrete-adjoint RTM and iterative LSRTM. The two branches use the same geological inline but different data and targets.}
+\label{fig:gw_m02}
+\end{figure*}
+
+\subsubsection{Agentic Seismic Traveltime Forward Modeling}
+\label{sec:demo_traveltime}
+
+To demonstrate the integration of geological modeling and 
+seismic forward simulation, we use GeoWorld to construct a 
+stochastic geological model and design a surface seismic 
+acquisition experiment through two sequential user prompts:
+
+\begin{quote}
+\textbf{Prompt 1:} Build a stochastic 3D geological model: 
+nx=64, ny=12, nz=32, spacing\_m=20, fault\_count=2, seed=17.
+\end{quote}
+
+\begin{quote}
+\textbf{Prompt 2:} Run surface traveltime forward modeling: 
+sources=20, receivers=60 using pyekfmm.
+\end{quote}
+
+GeoWorld constructs the requested geological volume, extracts 
+its central two-dimensional P-wave velocity section, and 
+automatically configures the acquisition geometry. First-arrival 
+traveltime fields are computed using the second-order fast 
+marching method implemented in PyEKFMM \citep{pyekfmm}. 
+Seismic raypaths are subsequently traced from receiver locations 
+toward their corresponding sources along the negative gradient 
+of the computed traveltime fields using the \texttt{stream2d} 
+function of PyEKFMM.
+
+Figure~\ref{fig:pyekfmm_traveltime} shows the resulting velocity 
+model, traveltime fields, representative raypaths, and 
+source--receiver traveltime matrix. Of the 33 representative 
+surface-to-surface raypaths traced, four penetrate more than 
+10~m below the surface, with a maximum penetration depth of 
+approximately 191~m. The remaining rays provide predominantly 
+shallow illumination. This experiment illustrates how GeoWorld 
+connects user-defined geological scenarios with numerical 
+forward modeling while revealing the dependence of subsurface 
+illumination on acquisition geometry and velocity structure.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/pyekfmm-traveltime.png}
+    \caption{Agentic seismic traveltime forward modeling and 
+    ray tracing using GeoWorld and PyEKFMM. 
+    Top row, from left to right: the P-wave velocity section 
+    extracted from the agent-generated three-dimensional 
+    stochastic geological model with 20 surface sources 
+    and 60 surface receivers; first-arrival traveltime fields 
+    for sources 1 and 11, with contours representing 
+    iso-traveltime surfaces in the modeled section and dashed 
+    yellow curves representing raypaths to virtual subsurface 
+    receiver locations.
+    Bottom row, from left to right: 33 representative 
+    first-arrival raypaths connecting actual surface sources 
+    and receivers, reaching a maximum depth of approximately 
+    191~m; the computed source--receiver traveltime matrix 
+    containing 1,200 traveltimes; and traveltime differences 
+    relative to a homogeneous reference model defined by the 
+    mean surface P-wave velocity. Virtual subsurface raypaths 
+    are included for visualization of wave propagation and 
+    are not part of the surface acquisition dataset.}
+    \label{fig:pyekfmm_traveltime}
+\end{figure*}
+
+\subsection{Agentic Seismic Wavefield Forward Modeling}
+\label{sec:demo_wavefield}
+
+To extend the first-arrival traveltime experiment to 
+finite-frequency wave propagation, we use GeoWorld to 
+construct the same stochastic geological volume and 
+configure an acoustic seismic survey through two 
+sequential prompts:
+
+\begin{quote}
+\textbf{Prompt 1:} Build a stochastic 3D geological 
+model: nx=64, ny=12, nz=32, spacing\_m=20, 
+fault\_count=2, seed=17.
+\end{quote}
+
+\begin{quote}
+\textbf{Prompt 2:} Run seismic wavefield forward 
+modeling: sources=20, receivers=60, frequency\_hz=12, 
+duration\_s=1.2 using deepwave.
+\end{quote}
+
+GeoWorld extracts the central two-dimensional P-wave 
+velocity section, refines the original 20-m grid to 
+an isotropic 10-m computational grid, and places the 
+sources and receivers at approximately uniform, 
+grid-aligned locations along the model surface. 
+Wave propagation is performed using the constant-density 
+acoustic scalar propagator of Deepwave 
+\citep{richardson2025deepwave}, which solves the acoustic 
+wave equation using eighth-order spatial finite 
+differences. A 12-Hz Ricker wavelet and perfectly matched 
+layers on all four boundaries are used in this experiment. 
+The resulting dataset contains 1,200 traces, each with 
+1,229 time samples at approximately 0.978-ms sampling.
+
+Figure~\ref{fig:deepwave_wavefield} illustrates the 
+evolution of the pressure wavefield and the recorded 
+shot gathers. In contrast to the eikonal-based 
+first-arrival experiment, finite-frequency wave simulation 
+captures direct arrivals, reflected energy, and scattering 
+associated with the heterogeneous velocity structure. 
+By retaining the wavefields, acquisition parameters, and 
+receiver data within the shared workspace, GeoWorld 
+connects geological model construction with forward 
+simulation and provides numerical data for subsequent 
+imaging and inversion studies. This demonstration is a 
+two-dimensional, constant-density acoustic reference 
+experiment rather than a three-dimensional elastic or 
+free-surface simulation.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/deepwave-wavefield.png}
+    \caption{Agentic seismic wavefield forward modeling 
+    using GeoWorld and Deepwave. 
+    (a) Central P-wave velocity section extracted from 
+    the stochastic three-dimensional geological model, 
+    together with 20 surface sources (red stars) and 
+    60 surface receivers (triangles). 
+    (b--d) Acoustic pressure wavefield snapshots for 
+    shot 6 at approximately 0.241, 0.361, and 
+    0.481~s, respectively, illustrating the evolution 
+    of the wavefield through the heterogeneous 
+    subsurface. 
+    (e, f) Synthetic shot gathers for shots 6 and 16, 
+    located at 330 and 990~m, respectively. 
+    The simulations use a 12-Hz Ricker source, 10-m 
+    computational grid spacing, and an approximately 
+    1.2-s recording duration. Wavefield snapshots 
+    share a common symmetric amplitude scale; the 
+    shot gathers share a separate common display 
+    scale. Amplitudes are in arbitrary source units.}
+    \label{fig:deepwave_wavefield}
+\end{figure*}
+
+
+\subsubsection{Agentic benchmarking of seismic migration methods}
+
+Figure~\ref{fig:migration} demonstrates GeoWorld's capability to design 
+and execute comparative seismic imaging experiments through natural-language 
+interactions. In this example, the agent constructs a synthetic geological 
+model containing four reflecting interfaces with mixed geometries, using a 
+center-surface velocity of 1800~m/s, a vertical velocity gradient of 
+0.25~s$^{-1}$, and a lateral velocity gradient of 0.12~s$^{-1}$. The subsequent 
+zero-offset synthetic seismic data are migrated using nine methods: Kirchhoff, 
+Stolt, Stolt stretch, constant-velocity phase shift, depth-dependent phase 
+shift, split-step Fourier (SSF), phase shift plus interpolation (PSPI), one-way 
+finite-difference migration, and poststack reverse-time migration (RTM). 
+The resulting images are displayed with consistent visualization settings 
+and overlaid with the true reflector geometries, enabling direct assessment 
+of imaging accuracy under laterally varying velocity conditions. Rather than 
+following a predefined benchmark workflow, users can interactively customize 
+the geological geometry, acquisition parameters, migration velocity models, 
+and imaging algorithms through successive prompts. GeoWorld coordinates the 
+corresponding computational tasks, visualizes the results, and quantifies 
+reflector-positioning errors. The supplementary PDF provides an automatically 
+generated report documenting the complete conversation history, user prompts, 
+agent responses, computational parameters, and intermediate and final results, 
+thereby facilitating the transparency and reproducibility of the agentic 
+scientific workflow.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Fig/migration.pdf}
+    \caption{Agentic benchmarking of nine seismic migration methods 
+    using GeoWorld. (a) Synthetic velocity model containing four reflecting 
+    interfaces with mixed geometries, a center-surface velocity of 
+    1800~m/s, a vertical velocity gradient of 0.25~s$^{-1}$, and a 
+    lateral velocity gradient of 0.12~s$^{-1}$. (b) Synthetic zero-offset 
+    seismic section generated from the model in (a). (c) Comparison of 
+    nine migrated images obtained from the same synthetic seismic section, 
+    with the true reflector geometries overlaid to facilitate assessment 
+    of imaging accuracy. The entire experiment is coordinated by GeoWorld 
+    through natural-language interactions.}
+    \label{fig:migration}
+\end{figure*}
+
+\subsection{Agentic Seismic Inversion}
+\label{sec:agentic_inversion}
+
+The inversion framework connects observations to explicitly defined model parameters, forward operators and objective functions. The scientist can specify an inversion method or request that a previous estimate be used as an initial model. The local implementation includes linearized elastic contrast inversion, crosswell traveltime tomography and acoustic full-waveform inversion (FWI), each with a distinct validity domain (Fig.~\ref{fig:gw_m03}). The agent configures these tasks, but parameter estimates are computed by numerical optimization rather than generated by the language model.
+
+Elastic inversion uses a three-term linearized Aki--Richards approximation with a fixed background $V_S/V_P$ ratio. It estimates fractional contrasts in $V_P$, $V_S$ and density, rather than absolute elastic properties. With angle coefficients $\mathbf{G}$ and a depth-sample convolution operator $\mathbf{B}$, the reference inverse problem is
+\begin{equation}
+ \widehat{\mathbf{m}}=\arg\min_{\mathbf{m}}
+ \|\mathbf{A}\mathbf{m}-\mathbf{d}\|_2^2+
+ \lambda^2\|\mathbf{m}\|_2^2,\quad
+ \mathbf{A}=\mathbf{G}\otimes\mathbf{B}.
+\end{equation}
+The separable operator is solved through singular-value decompositions. Under independent Gaussian noise of variance $\sigma^2$ and an isotropic Gaussian prior, the conditional covariance is
+\begin{equation}
+ \mathbf{C}_{\rm post}=\sigma^2
+ (\mathbf{A}^{\mathsf T}\mathbf{A}+\lambda^2\mathbf{I})^{-1}.
+\end{equation}
+The resulting standard deviations express conditional linear-model uncertainty, not calibrated field-data uncertainty.
+
+Traveltime tomography integrates slowness along fixed straight source--receiver paths. A damped, spatially regularized sparse least-squares inversion estimates a coarse slowness perturbation about a constant starting model. A subset of ray times is withheld for observation-space evaluation. Acoustic FWI instead minimizes the waveform objective
+\begin{equation}
+ \Phi(\mathbf{c})=\frac12\sum_s
+ \|\mathbf{F}_s(\mathbf{c})-\mathbf{d}^{\rm obs}_s\|_2^2,
+\end{equation}
+where $\mathbf{F}_s$ is the discrete forward operator. The adjoint gradient is preconditioned using illumination, smoothed and subjected to a bounded finite line search. An update is accepted only if the waveform residual decreases. Model recovery is assessed separately using the synthetic reference when available. An accepted tomography estimate can initialize FWI, and the resulting velocity can be re-used for migration.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_m03_inversion.pdf}
+\caption{Reference inversion capabilities. Elastic contrast inversion, traveltime tomography and acoustic FWI operate on different observations and unknowns, using method-specific numerical solvers and diagnostics.}
+\label{fig:gw_m03}
+\end{figure*}
+
+\subsection{Agentic Geological Interpretation}
+\label{sec:agentic_interpretation}
+
+GeoWorld organizes geological interpretation around observable features, candidate structures and scientific hypotheses. Two complementary local pathways are supported: array-based interpretation of synthetic numerical results and multimodal interpretation of uploaded geological images. The information accessible to these pathways differs, and their scientific claims must therefore be distinguished (Fig.~\ref{fig:gw_m04}).
+
+The array-based reference implementation combines seismic attributes, lightweight supervised learning and horizon tracking. A balanced logistic classifier trained on independent synthetic realizations uses amplitude, gradient and local energy attributes to estimate the vicinity of reflective fault interfaces, rather than complete geological fault planes. Dynamic programming identifies candidate horizon paths $z_j$ across traces $j$ by balancing image evidence and vertical continuity, approximately maximizing
+\begin{equation}
+ \sum_j a(z_j,j)-\gamma\sum_j|z_j-z_{j-1}|,
+\end{equation}
+where $a$ is normalized absolute image amplitude and vertical transitions are restricted to a bounded window. Facies estimation uses a nearest-centroid classifier in standardized elastic-property space, not seismic-only lithological inference. The resulting paths, scores and facies classes are candidates whose interpretation depends on the input and training assumptions.
+
+The multimodal extension accepts a PNG image, user-provided metadata and a natural-language investigation objective. A local vision-language model is requested to return schema-constrained observations, candidate structures, approximate image regions, alternative explanations and a geological narrative. An optional second pass reviews the candidates against the same image and retains or withholds them. This is a consistency review, not independent validation. Deterministic computations characterize grayscale contrast and mean absolute adjacent-pixel differences inside proposed regions. Such descriptors characterize rendered pixels rather than calibrated seismic amplitudes. A reporting engine combines the input, annotated image, interpretation, review record, uncertainties and follow-up checks into a professional PDF, accompanied by structured evidence and file-integrity records.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_m04_interpretation.pdf}
+\caption{Two geological interpretation pathways. Numerical arrays support synthetic-trained fault-interface detection, horizon tracking and elastic-attribute facies classification. PNG images support local visual reasoning, approximate candidate boxes, second-pass review and report generation. The image-based workflow does not recover raw seismic arrays or precise structural geometry.}
+\label{fig:gw_m04}
+\end{figure*}
+
+\subsection{Scientific Validation and Reproducibility}
+\label{sec:scientific_validation}
+
+GeoWorld distinguishes contract validity, numerical accuracy and provenance integrity. Task-specific schemas constrain action arguments, parameter ranges and prerequisites. A research plan must be approved before execution; incompatible operations are rejected or clarified rather than silently substituted. For selected documented requests the local interface uses deterministic routing, while broader requests can be interpreted by the language model using restricted planning schemas.
+
+Numerical verification is task dependent. The matched Born operator is tested using the relative discrete adjoint error
+\begin{equation}
+ \epsilon_{\rm adj}=
+ \frac{|\langle\mathbf{L}\mathbf{m},\mathbf{d}\rangle-
+ \langle\mathbf{m},\mathbf{L}^{\mathsf T}\mathbf{d}\rangle|}
+ {\max(|\langle\mathbf{L}\mathbf{m},\mathbf{d}\rangle|,
+ |\langle\mathbf{m},\mathbf{L}^{\mathsf T}\mathbf{d}\rangle|,\varepsilon)},
+\end{equation}
+where $\varepsilon$ prevents division by zero. Other diagnostics include residual reduction, comparison with known synthetic truth and held-out traveltime prediction. Operator consistency, data fit and model recovery answer different questions; none alone establishes field applicability.
+
+Completed local runs retain resolved parameters, numerical artifacts, metrics, limitations and manifest hashes. Connected runs retain their source-run identity, allowing state recovery without relying exclusively on conversation history. Failed operations do not replace previous verified results. For PNG reports, the input hash, selected model, structured interpretation and review record support inspection. Together, these mechanisms provide an auditable experimental record, although file integrity does not establish scientific truth or exact reproducibility of LLM reasoning across versions (Fig.~\ref{fig:gw_m05}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_m05_validation.pdf}
+\caption{Validation and evidence flow for local research workflows. Contracts constrain execution, task-specific checks assess numerical behavior, and manifests record artifact integrity. Invalid or failed operations do not supersede previous verified states.}
+\label{fig:gw_m05}
+\end{figure*}
+
+\section{NUMERICAL AND FIELD-DATA DEMONSTRATIONS}
+\label{sec:demonstrations}
+
+The following experiments demonstrate the public reference implementation and independently executable local assistant. All numerical results correspond to a replay of the restored local research workflow. The experiments reuse a common three-dimensional geological realization, with seismic forward and inverse operators applied to its central two-dimensional inline. The PNG report uses a rendered synthetic section and an illustrative interpretation fixture. No field dataset has been processed and independently validated in the experiments reported here; field-data use is a prospective workflow rather than demonstrated generalization.
+
+\subsection{Agentic Geological Model Construction}
+\label{sec:demo_model}
+
+The first experiment begins with a natural-language request to build a complex stochastic three-dimensional model with $48\times12\times40$ grid cells in the $x$, $y$ and $z$ directions, 20-m spacing, two faults, folded layers, variable stratigraphic thicknesses and a lenticular sandstone body, using random seed 17. The documented request is recognized by the validated research route, which prepares the requested construction without introducing unrelated fluid-substitution parameters. Upon approval, the numerical generator produces the specified physical and geological fields.
+
+The realization contains 23,040 grid cells, with sample-center coordinate ranges of 0--940, 0--220 and 0--780~m along the three axes. The generated $V_P$ ranges from 2203 to 4091~m/s. Figure~\ref{fig:gw_d01} shows a three-dimensional exterior view, inline, crossline and horizontal velocity sections, together with $V_S$, density, porosity and facies on the central inline. The model combines structural constraints and spatial variability within a persistent numerical state. Its geological structures are prescribed construction assumptions rather than discoveries from observations; their purpose is to provide known reference quantities for subsequent imaging, inversion and interpretation.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d01_volume.pdf}
+\caption{Seed-17 stochastic model. (a) Exterior $V_P$ faces of the volume; (b)--(d) inline, crossline and horizontal $V_P$ sections with a common color scale; (e)--(h) central-inline $V_S$, density, porosity and prescribed facies. Facies identifiers denote synthetic classes, not field-calibrated lithologies. Coordinate axes show spatial samples with half-cell plotting margins.}
+\label{fig:gw_d01}
+\end{figure*}
+
+\subsection{Agentic Seismic Imaging Benchmarking}
+\label{sec:demo_imaging}
+
+The second experiment reuses the active model and requests prestack synthetic data, heterogeneous Kirchhoff migration, RTM and LSRTM with a 12-Hz source and four least-squares iterations. GeoWorld prepares two research steps: a prestack graph-traveltime experiment and a matched Born wave-equation experiment. The numerical model is preserved unchanged.
+
+The graph-based acquisition contains seven sources and 127 source--receiver pairs, including 120 nonzero-offset traces. For matched graph migration and migration with a Gaussian-smoothed velocity, the cosine similarities to signed reflectivity are 0.497 and 0.429. The lower score for the smoothed model illustrates the effect of kinematic velocity error in this simplified migration experiment.
+
+The wave-equation experiment uses three surface shots, approximately 1.73-ms sampling and 858 time samples. The relative Born-adjoint error is $2.56\times10^{-14}$. After four CGLS iterations, the residual norm decreases from 14.464 to 9.718 (32.8\%), and the cosine similarity to the true perturbation in $c$ increases from 0.206 for RTM to 0.411 for LSRTM. The score is defined as
+\begin{equation}
+ S(\mathbf{i},\mathbf{r})=\frac{\langle\mathbf{i},\mathbf{r}\rangle}
+ {\|\mathbf{i}\|_2\|\mathbf{r}\|_2},
+\end{equation}
+where $\mathbf{i}$ is the image and $\mathbf{r}$ the applicable reference target. The resulting images are shown in Fig.~\ref{fig:gw_d02}. The RTM--LSRTM comparison is controlled within the matched Born experiment; Kirchhoff and Born scores cannot be ranked as a common-data benchmark because they use different data and targets.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d02_imaging.pdf}
+\caption{Imaging on the same geological inline. (a)--(c) Reflectivity target, matched graph Kirchhoff image and smoothed-velocity Kirchhoff image. (d)--(f) True squared-normalized-velocity perturbation, discrete-adjoint RTM and four-iteration LSRTM. Each panel is normalized by its own peak absolute value for display; similarity scores use the original arrays. Comparisons are meaningful within the corresponding target/data family.}
+\label{fig:gw_d02}
+\end{figure*}
+
+\subsection{Agentic Subsurface Inversion}
+\label{sec:demo_inversion}
+
+In the elastic contrast experiment, synthetic angle data are produced at nine angles from $5^\circ$ to $45^\circ$ using a fixed $V_S/V_P$ ratio of 0.52. Independent Gaussian noise with standard deviation equal to 2\% of clean-data RMS is added. With $\lambda=0.045$, the realized fractional contrast RMSE values for $V_P$, $V_S$ and density are 0.0421, 0.0648 and 0.0257, respectively. The corresponding mean conditional posterior standard deviations are 0.0141, 0.0185 and 0.0155. These standard deviations are conditional on the assumed linear Gaussian model and are not empirically calibrated coverage estimates.
+
+Tomography uses a coarse $18\times14$ model and 20 source and 20 receiver depths in a straight-ray crosswell configuration. Of 400 ray times, 320 are used for inversion and 80 for evaluation. Held-out traveltime RMSE decreases from 32.92 to 1.89~ms, and coarse-grid velocity RMSE decreases from 621.65 to 146.77~m/s. Because forward and inverse operators share the straight-ray assumption, the experiment is more favorable than a field case where propagation paths are uncertain.
+
+The acoustic FWI experiment uses four synthetic crosswell shots and a smoothed reference velocity as initialization. Three accepted updates decrease the waveform residual from 170.95 to 126.23 (26.2\%); however, inline $V_P$ RMSE decreases only from 321.09 to 318.21~m/s. This illustrates why waveform fit and model recovery require separate diagnostics. Figure~\ref{fig:gw_d03} compares the velocity estimates and elastic inversion errors. These small synthetic problems demonstrate execution and state transfer, not field-scale resolution or global convergence.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d03_inversion.pdf}
+\caption{Synthetic inversion experiments. (a)--(c) Coarse reference, constant starting model and tomographic velocity estimate. (d)--(e) Initial and recovered FWI velocity after three accepted iterations. (f) Fractional contrast errors and mean conditional posterior standard deviations for linearized elastic inversion.}
+\label{fig:gw_d03}
+\end{figure*}
+
+\subsection{Agentic Geological Interpretation}
+\label{sec:demo_interpretation}
+
+The numerical interpretation experiment trains the logistic fault-interface classifier and elastic-property facies classifier on five independent synthetic realizations. Applied to the target model, the fault classifier produces 342 thresholded candidate pixels. Precision, recall and F1 score against a synthetic reflectivity-associated fault-interface label are 0.196, 0.638 and 0.300, respectively. The low precision indicates substantial false positives, as seismic-attribute discontinuities need not correspond to faults. Three dynamic-programming horizon candidates are tracked on the smoothed-velocity migrated image; no quantitative reference horizon-position error is established. Nearest-centroid facies classification yields perfect accuracy on this target using its actual synthetic elastic-property inputs, a favorable experiment that does not demonstrate seismic-only facies prediction (Fig.~\ref{fig:gw_d04}).
+
+The multimodal pathway is demonstrated separately by uploading a rendered synthetic seismic section containing layered reflectors, an apparent discontinuity and a low-reflectivity body. Figure~\ref{fig:gw_d04b} displays the input and approximate regions from the generated PDF layout example. The example uses manually authored interpretation candidates to test report generation and is not a live vision-model result. The report records observations, hypotheses, alternatives, review decisions, limitations and recommended investigations. A field-image demonstration would require an independent suite of calibrated images and expert interpretations; a PNG alone cannot recover missing acquisition parameters, physical sampling or geological truth.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d04_interpretation.pdf}
+\caption{Array-based interpretation results. (a) Depth-convolved input to the fault classifier; (b) fault-interface score; (c) synthetic target label; (d) candidate horizons on the migrated image; (e) elastic-attribute facies classification; and (f) fault-interface evaluation metrics. Candidate scores are not calibrated field-fault probabilities.}
+\label{fig:gw_d04}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d04b_png_report.pdf}
+\caption{PNG reporting example. (a) Synthetic seismic raster. (b) Approximate region annotations from the manually authored interpretation fixture used to test the reporting engine. The boxes are not measured fault traces or segmentation masks; this is not live vision-model validation.}
+\label{fig:gw_d04b}
+\end{figure*}
+
+\subsection{Agentic Fault Interpretation of 3D Field Seismic Data}
+\label{sec:agentic_faultvitnet}
+
+To demonstrate the applicability of GeoWorld to field-data 
+interpretation, we consider a three-dimensional seismic volume 
+from the Kerry3D survey, consisting of 626 time samples, 
+601 CDP samples, and 128 inlines. We integrate FaultViTNet 
+\citep{chao20253}, a pretrained deep learning model 
+for automatic three-dimensional fault segmentation that combines 
+convolutional neural networks and vision transformers within an 
+encoder--decoder architecture. The network jointly exploits 
+local seismic discontinuities and longer-range structural 
+relationships to facilitate the identification of subtle and 
+spatially connected faults.
+
+Unlike conventional deep learning applications that require 
+users to manually configure inference scripts, GeoWorld provides 
+a conversational interface through which users can select 
+a pretrained model, specify an external seismic dataset, 
+configure prediction parameters, and visualize the resulting 
+geological interpretation. In this example, the following 
+natural-language prompt is submitted to the GeoWorld Local 
+Assistant:
+
+\begin{quote}
+\small
+\textit{Apply the pretrained FaultViTNet model to the selected 
+Kerry 3D seismic volume using $96 \times 96 \times 96$ patches, 
+stride 40 along all three dimensions, and batch size 1. 
+Reconstruct the complete fault probability volume and visualize 
+the original seismic data and predicted fault probabilities 
+side by side using plot3d. Use slice indices [300,40,300], 
+physical bounds [100,700,540,668,0,2.5], grayscale seismic 
+amplitudes from -1 to 1, and Reds fault probabilities 
+from 0 to 1.}
+\end{quote}
+
+The local language model translates the request into a 
+structured execution plan specifying the inference parameters, 
+volume reconstruction strategy, and visualization configuration. 
+Following plan validation, GeoWorld invokes the pretrained 
+FaultViTNet model without additional training. The seismic 
+volume, containing approximately 48.2 million samples, is 
+partitioned into 420 overlapping patches, each containing 
+$96^3$ samples. Predictions from overlapping patches are 
+averaged to reconstruct a continuous fault probability volume 
+with the same dimensions and spatial sampling as the input 
+seismic data. A binary fault mask can additionally be generated 
+by applying a user-defined probability threshold.
+
+Figure~\ref{fig:faultvitnet_demo} illustrates the GeoWorld 
+Local Assistant interface for this field-data interpretation 
+workflow. The original seismic volume and the corresponding 
+predicted fault probability volume are displayed side by side 
+using three intersecting orthogonal slices at identical 
+spatial coordinates. This synchronized visualization facilitates 
+the geological assessment of predicted fault structures against 
+seismic reflector discontinuities and enables users to examine 
+fault geometry, continuity, and spatial relationships at 
+different positions within the volume.
+
+In addition to the graphical results, GeoWorld retains the 
+complete fault probability volume, thresholded fault mask, 
+and computational provenance, including the model identity, 
+inference parameters, computational device, and descriptive 
+statistics of the predicted probabilities. Users can subsequently 
+modify the visualization parameters through additional prompts 
+without repeating neural-network inference. This example 
+demonstrates the ability of GeoWorld to integrate specialized 
+pretrained geoscientific AI models into reproducible and 
+interactive field-data interpretation workflows, while preserving 
+the distinction between agentic orchestration and the underlying 
+scientific computation. The predicted faults remain candidate 
+interpretations requiring geological assessment rather than 
+independently validated fault structures.
+
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]
+    {Fig/faultvitnet-demo.png}
+    \caption{Agentic three-dimensional fault interpretation of 
+    the Kerry3D field seismic dataset using the GeoWorld Local 
+    Assistant and pretrained FaultViTNet \citep{chao20253}. 
+    The interface integrates local model and seismic data 
+    selection, natural-language-driven inference, computational 
+    parameterization, and interactive visualization. The original 
+    seismic volume (left) and predicted fault probability volume 
+    (right) are displayed using three corresponding orthogonal 
+    slices, with identical spatial coordinates. Grayscale 
+    represents seismic amplitude, whereas increasing red intensity 
+    represents higher predicted fault probability. The complete 
+    prediction volume and associated computational statistics are 
+    retained for subsequent geological interpretation and 
+    interactive refinement.}
+    \label{fig:faultvitnet_demo}
+\end{figure*}
+
+\subsection{Interactive Scientific Refinement}
+\label{sec:demo_refinement}
+
+A key agentic capability is the continuation of an investigation using existing numerical results. The local assistant can reload a verified research state and prepare a new operation without reconstructing the geological model. This enables explicit transitions from geological models to observations, inverse estimates and updated imaging results, with the resulting lineage retained in the run receipts.
+
+For the demonstrated sequence, the tomographic estimate is interpolated onto the wave-equation grid and used to initialize acoustic FWI. Two accepted iterations reduce the waveform residual from 85.12 to 65.02, while $V_P$ RMSE decreases from 221.52 to 220.39~m/s. The accepted FWI estimate is then used for graph-based Kirchhoff migration at 12~Hz. The candidate-image similarity increases from 0.429 for smoothed-reference migration to 0.469 for FWI-informed migration, compared with 0.497 for matched graph migration (Fig.~\ref{fig:gw_d05}). The experiment demonstrates the transfer of an inversion result to subsequent imaging and an observable change in image similarity.
+
+This comparison does not isolate the incremental contribution of FWI relative to tomography, because migration using the tomography estimate alone was not run. Moreover, the synthetic observations share the prescribed geological reference, and the smoothed-reference velocity is informative. The contribution established here is connected numerical execution and evidence preservation, not the optimality of the particular refinement strategy.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.93\textwidth]{Fig/gw_d05_refinement.pdf}
+\caption{Tomography--FWI--migration continuation. (a) Interpolated tomography start; (b) accepted FWI velocity; (c) relative waveform residual over two accepted iterations; (d) graph-migration similarity for smoothed reference, FWI estimate and matched reference. The incremental imaging effect of FWI relative to tomography alone is not established.}
+\label{fig:gw_d05}
+\end{figure*}
+
+\subsection{Evaluation of Agentic Performance}
+\label{sec:demo_evaluation}
+
+Agentic performance and numerical performance are distinct. A correct solver may be invoked with inappropriate parameters or an incompatible model state, and a valid plan may still produce an inaccurate solution. Evaluation of GeoWorld therefore separates execution correctness, parameter fidelity, state continuity, numerical verification and interpretation reliability.
+
+In the current rerun, 53 targeted automated regression tests passed, covering the open-core boundary, local assistant, scientific application operators, Kirchhoff migration, connected research steps, three-dimensional routing, research-state continuation and PNG reporting. The tests include documented research commands, rejection of incompatible legacy actions, recovery of a verified run and the PNG-upload-to-report interface. They use deterministic routes or controlled/mocked LLM responses where appropriate. The numerical experiments separately evaluate adjoint consistency and data residuals (Fig.~\ref{fig:gw_d06}). These tests demonstrate specified software behavior but do not establish a success probability for arbitrary prompts or live language models.
+
+A comprehensive agent evaluation should use prospectively defined tasks with paraphrases, ambiguity, unsupported requests and independent field inputs across multiple local and hosted models. Metrics should include validated planning success, parameter fidelity, correct state retrieval, completion rate, appropriate clarification or rejection, latency, computational cost and expert-rated scientific correctness. Comparison with a conventional scripted workflow is also needed to isolate the benefit of orchestration from numerical solver performance.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_d06_evaluation.pdf}
+\caption{Numerical and workflow evaluation. (a) Relative residual histories for LSRTM and FWI in their separate controlled experiments. (b) Selected categories of regression evidence. Neither the solver curves nor the regression suite quantify live-LLM task success or field-data generalization.}
+\label{fig:gw_d06}
+\end{figure*}
+
+\section{DISCUSSION}
+\label{sec:discussion}
+
+\subsection{From Conventional Computational Platforms
+to Agentic Scientific Computing}
+\label{sec:discussion_agentic}
+
+Conventional geoscience packages provide numerical algorithms, but scientists often manually translate an investigation into a sequence of operations, including method selection, parameter definition, data preparation, intermediate-result transfer and synthesis. GeoWorld explores an interaction model in which a scientific goal is expressed in natural language, converted into a constrained plan, and executed by explicit numerical operators. The scientist retains responsibility for the investigation and its conclusions, while the agent coordinates parts of the workflow (Fig.~\ref{fig:gw_x01}).
+
+The distinction is particularly important in scientific computing. The language model does not replace wave propagation, inversion or model simulation; it bridges scientific intent and explicit computational methods. Persistent context creates opportunities for connected investigations such as tomography-informed FWI and re-imaging. However, the local implementation is a bounded, approval-oriented assistant rather than an autonomous research scientist. Its utility must ultimately be quantified through expert-designed comparisons of scientific fidelity, task completion, computational effort and user intervention.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_x01_paradigm.pdf}
+\caption{Conventional and agentic scientific interaction. Both rely on numerical operators; the agentic layer adds goal interpretation, validated planning, persistent state and evidence for further requests. This conceptual diagram is not a measured productivity comparison.}
+\label{fig:gw_x01}
+\end{figure*}
+
+\subsection{Integration of Geological Knowledge
+and Numerical Computation}
+\label{sec:discussion_knowledge}
+
+Geoscientific investigations combine semantic information, including geological units, faults and hypotheses, with numerical representations such as property fields, seismic observations and inverse estimates. GeoWorld's public World Kernel contracts distinguish the world, entities, relations, representations, fields, states, observations and provenance. The separation of geological identity from computational representation allows the same object to be described by alternative models and observations. Semantic consistency, however, does not establish numerical or geological validity.
+
+The local assistant operationalizes a limited part of this philosophy through typed geological assumptions, reusable numerical states and computed evidence. For example, a user-defined folded and faulted model is a prior assumption, while interpretation of synthetic seismic provides candidate evidence that may be compared with its reference geometry. An apparently low-reflectivity region may be consistent with multiple geological or imaging scenarios, so interpretation should preserve alternatives rather than infer a unique lithology from appearance alone (Fig.~\ref{fig:gw_x02}). Future integration with geological ontologies, sourced formation knowledge, well data and prior distributions would require explicit evidence lineage and uncertainty treatment. The current local reference implementation does not provide a validated geological knowledge base or comprehensive retrieval-augmented geological reasoning.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_x02_knowledge.pdf}
+\caption{Conceptual integration of geological priors and numerical computation. Scientific contracts connect assumptions to operators, whose results provide evidence for interpretation and possible revision. Prescribed priors remain distinct from independently observed geological evidence.}
+\label{fig:gw_x02}
+\end{figure*}
+
+\subsection{Reproducibility and Reliability
+of Agentic Scientific Workflows}
+\label{sec:discussion_reproducibility}
+
+Reproducibility in agentic computing requires both reproduction of the numerical experiment and documentation of the decisions that led to it. A prompt alone is insufficient because model versions, runtime context and generation settings can change language-model behavior. GeoWorld stores the resolved plan, numerical inputs, random seeds, source-run identity, output artifacts and diagnostic evidence. Deterministic reference operators can therefore be replayed without relying on the original language interpretation, subject to environment and numerical-library differences.
+
+Persistent verified states also provide failure containment. Invalid plans, incompatible input states and failed numerical operations should not silently replace accepted results. Local continuation relies on stored artifacts and their integrity checks rather than solely on a text summary of previous requests (Fig.~\ref{fig:gw_x03}). Nevertheless, hashes establish consistency of stored files with their manifests, not correctness of geological assumptions. Similarly, regression-test success establishes specific software behavior, not universal reliability. Independent scientific validation and explicit treatment of uncertainty remain necessary.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_x03_reliability.pdf}
+\caption{Illustrative state lineage and failure containment. Verified results and parent-run references enable construction, imaging, inversion and refinement to be connected. A rejected proposal does not become the accepted scientific state.}
+\label{fig:gw_x03}
+\end{figure*}
+
+\subsection{Cloud and Local Deployment:
+Computational Independence and Scalability}
+\label{sec:discussion_deployment}
+
+Cloud and local deployment provide complementary modes of interaction. GeoWorld Studio connects a browser interface to managed backend services, separating user interaction from protected scientific capabilities. The local assistant instead runs an independent Streamlit interface, communicates with an installed Ollama model over a loopback connection and invokes bounded local scientific operators. It therefore allows supported modeling, imaging, inversion and reporting tasks to operate without the protected backend, provided that local dependencies and necessary model weights are installed. Documented direct routes and manual numerical examples can execute without LLM planning.
+
+The local implementation is useful for interactive development and reproducible small-scale experiments, but it does not imply accuracy, functionality or performance equivalence to the production backend. Its advanced volume construction is three-dimensional, whereas the demonstrated wave-equation and inverse problems use small two-dimensional inlines. Large-scale multidimensional propagation, multi-GPU inversion and distributed task scheduling require further implementations and benchmarks. The architectural separation permits future delegation to external computing resources, but such delegation is not verified here (Fig.~\ref{fig:gw_x04}).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_x04_deployment.pdf}
+\caption{Complementary deployment pathways. Cloud Studio communicates with the protected backend; the local assistant invokes an installed LLM and bounded reference operators. External production-scale computation is an architectural possibility, not a tested feature of the demonstrations.}
+\label{fig:gw_x04}
+\end{figure*}
+
+\subsection{Limitations and Future Developments}
+\label{sec:discussion_limitations}
+
+The current work has several important limitations. Geological models rely on analytic geometries and prescribed synthetic properties rather than calibrated depositional histories or field constraints. Three-dimensional volumes are currently used through two-dimensional inlines for the reference numerical imaging and inversion tasks. Approximate graph traveltimes, matched Born scattering, straight-ray tomography and constant-density acoustic FWI provide functional but restricted representations of heterogeneous Earth physics. A unified common-data comparison of migration methods remains necessary.
+
+The inverse experiments use simulated observations, small domains and favorable initialization in several cases. Residual reduction does not necessarily imply accurate model recovery, and conditional elastic uncertainty does not capture full model-form and geological uncertainty. Synthetic-trained interpretation scores do not establish field generalization; PNG interpretation has additional limitations because rendered pixels do not encode raw seismic amplitudes or calibrated feature geometry. The new reporting workflow has been tested with controlled responses, not independently evaluated live-model interpretations.
+
+Future priorities include realistic geological construction and calibration, common-data imaging benchmarks, multidimensional acoustic and elastic propagation, field-data ingestion and conditioning, multiparameter inversion, uncertainty calibration, raw-array fault segmentation and horizon tracking. On the agentic side, prospective tests across LLMs and tasks, better scientific constraint handling, explicit ambiguity resolution and expert assessment would help establish reliability. Figure~\ref{fig:gw_x05} summarizes the development roadmap. Progress toward these milestones should be demonstrated through independent experiments rather than inferred from the availability of an agentic interface.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig/gw_x05_roadmap.pdf}
+\caption{Development roadmap linking current reference capabilities to scientific and agentic validation priorities. Items on the right describe intended extensions, not functionality established in the present experiments.}
+\label{fig:gw_x05}
+\end{figure*}
+
+
+
+
+
+\section{CONCLUSIONS}
+
+We have developed GeoWorld, an agentic AI platform that integrates
+geological modeling, seismic forward modeling and imaging, inversion, and geological interpretation within a 
+unified scientific computing environment. By translating 
+natural-language instructions into structured and executable 
+workflows, GeoWorld enables geoscientists to construct subsurface 
+models, design numerical experiments, benchmark computational 
+methods, estimate physical properties, and interpret results 
+through iterative interactions. Unlike conventional computational platforms organized around 
+predefined tools and workflows, GeoWorld uses geological context
+and scientific intent to guide the selection, configuration, and
+execution of computational methods. The separation of language-model
+reasoning from numerical computation, together with structured
+scientific contracts and provenance tracking, provides a foundation
+for transparent and reproducible agentic scientific computing.
+Its complementary cloud-based and local deployment architectures
+further support accessibility, computational independence, and
+methodological extensibility. GeoWorld represents a step toward a more interactive, adaptive,
+and hypothesis-driven paradigm for computational geoscience,
+in which AI agents serve as scientific collaborators rather than
+isolated prediction tools. Future developments will focus on
+expanding physical modeling capabilities, strengthening geological
+reasoning and uncertainty quantification, improving autonomous
+workflow refinement, and systematically validating agentic
+performance across diverse field-data applications. Ultimately,
+GeoWorld aims to bridge geological knowledge, artificial
+intelligence, and numerical computation while preserving
+scientific rigor and human oversight.
+
+\section*{Data Availability Statement}
+
+The datasets and numerical software used in the development of
+GeoWorld are publicly accessible. The training data for the
+AI-assisted geological interpretation module are derived from
+the GeoFWI (\url{https://doi.org/10.5281/zenodo.18603709}) and
+GeoFWI3D (\url{https://doi.org/10.5281/zenodo.20148778})
+datasets, which provide geologically diverse two-dimensional
+and three-dimensional subsurface models. The FaultVitNet
+model for seismic fault segmentation is available at
+\url{https://doi.org/10.5281/zenodo.14776079}.
+Seismic wave propagation, forward modeling, imaging, and
+inversion experiments use Deepwave
+(\url{https://doi.org/10.5281/zenodo.3829886}) and numerical
+operators implemented within GeoWorld. Additional synthetic
+geological models and seismic observations are generated
+programmatically through the GeoWorld framework. The public
+source code, scientific specifications, reference implementations,
+benchmark configurations, and usage examples are available at
+\citep{geoworld2026}.
+
+\acknowledgments
+The authors would like to thank the sponsors of the Texas Consortium of Computational Seismology (TCCS), the State of Texas, through the Texas Seismological Network and Seismology Research (TexNet), which provided financial support for this publication under the University of Texas at Austin award \# 201503664.
+
+%\bibliography{ enter your bibtex bibliography filename here }
+\bibliography{agent} 
+
+
+
+\end{document}
+
