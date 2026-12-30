@@ -2,6 +2,7 @@
 from pathlib import Path
 import os
 import json
+import re
 
 import streamlit as st
 import yaml
@@ -165,22 +166,137 @@ def completed(task,prompt,explain=True):
         add("assistant",summary,event="Completed and verified",run_id=run.path.name)
         status.update(label="Computation completed",state="complete",expanded=False)
 
+def is_conceptual_question(prompt):
+    """Recognize information requests before any scientific-plan validation.
+
+    Explicit action requests, including mixed question/action prompts, retain
+    the scientific planner. No model state is needed to classify a question.
+    This conservative text router is not an unrestricted intent classifier.
+    """
+    text = re.sub(r"\s+", " ", prompt.strip().lower()).replace("’", "'")
+    if text.startswith(("chat only:", "answer only:")):
+        return True
+    if text.startswith("run task:"):
+        return False
+
+    # Verbs that can request an actual change, computation, or artifact.
+    # Do not match mere mentions of these verbs inside explanatory questions.
+    operation = (
+        r"(?:run|rerun|perform|execute|build|construct|generate|apply|"
+        r"invert|migrate|compute|calculate|estimate|load|download|"
+        r"simulate|interpret|refine|modify|update|change|set|add|remove|"
+        r"produce|create|export|save|plot|visualize|track|pick|detect|"
+        r"compare|benchmark|prepare|resume|repeat|use|do|make|show)"
+    )
+    request_prefix = (
+        r"(?:(?:please|kindly)\s+)?"
+        r"(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|"
+        r"i\s+(?:want|need|would like)\s+you\s+to\s+)?"
+        r"(?:help\s+me(?:\s+to)?\s+)?"
+    )
+    if re.match(r"^(?:(?:please|kindly)\s+)?(?:do not|don't|never)\s+" + operation + r"\b", text):
+        return True
+    # An imperative or a polite request to perform a concrete operation.
+    # 'Do you ...?' / 'Show me how ...' are handled as questions instead.
+    informational_action = (
+        r"(?:do\s+(?:you|i|we|they)\b|"
+        r"(?:show|teach|tell)\s+me\s+(?:how|what|why|where|when|who|which|"
+        r"the\s+difference|an\s+example\s+of)\b)"
+    )
+    if (re.match(r"^" + request_prefix + operation + r"\b", text)
+            and not re.match(r"^" + request_prefix + informational_action, text)):
+        return False
+    if re.match(r"^optional\s*:\s*" + operation + r"\b", text):
+        return False
+    if re.match(r"^how about\s+(?:you\s+|we\s+)?" + operation + r"\b", text) or re.match(
+        r"^how about\s+(?:running|rerunning|building|constructing|generating|"
+        r"performing|applying|migrating|inverting|computing|calculating|"
+        r"simulating|plotting|creating|preparing|using|doing)\b", text
+    ):
+        return False
+    # A question followed by an explicit command is a mixed task request.
+    # Require a separate clause, not just a scientific verb in the question.
+    instructional_question = bool(re.match(
+        r"^(?:(?:please|kindly)\s+)?(?:how|where|when)\s+"
+        r"(?:(?:do|can|could|should|would|will)\s+(?:i|we)\b|to\b)", text
+    ))
+    if instructional_question:
+        # "How do I build a model and run FWI?" asks for instructions.
+        # A new sentence or explicitly addressed command can still request work.
+        mixed_boundary = (
+            r"(?:[;.!?]\s*|\b(?:and then|then|also|and)\s+"
+            r"(?=(?:please|kindly|(?:can|could|would|will)\s+you)\b))"
+        )
+    else:
+        mixed_boundary = r"(?:[;.!?]\s*|,\s*|\b(?:and then|then|also|and)\s+)"
+    for boundary in re.finditer(mixed_boundary, text):
+        clause = text[boundary.end():]
+        if (re.match(request_prefix + operation + r"\b(?=\s+\S)", clause)
+                and not re.match(request_prefix + informational_action, clause)):
+            return False
+
+    lead = r"^(?:(?:please|kindly)\s+)?"
+    if re.match(
+        lead + r"(?:who|whom|whose|what|which|when|where|why|how)\b", text
+    ) or re.match(lead + r"(?:who|what|where|when|why|how)'(?:s|re|d|ll)\b", text):
+        return True
+    # Yes/no questions and advice, including questions about GeoWorld itself.
+    if re.match(lead + r"(?:is|are|am|was|were|do|does|did|"
+                r"can|could|should|would|will|may|might|has|have|had)\b", text):
+        return True
+    if re.match(
+        lead + r"(?:explain|define|describe|tell\s+me|teach\s+me|"
+        r"recommend|suggest|give\s+me\s+(?:some\s+)?advice|"
+        r"show\s+me\s+how|help\s+me\s+(?:understand|learn)|"
+        r"i\s+(?:want|would like|need)\s+to\s+(?:know|understand|learn)|"
+        r"i\s+wonder|(?:hi|hello|hey|thanks|thank you)\b)\b",
+        text,
+    ):
+        return True
+    return False
+
 def handle(prompt):
     ss.prompt_history.append(prompt)
     ss.prompt_cursor=None
-    if is_pdf_record_request(prompt):
+    read_only=is_conceptual_question(prompt)
+    if not read_only and is_pdf_record_request(prompt):
         add("user",prompt,event="PDF request")
         generate_pdf_record()
         return
     planning_history=[m for m in ss.history if m.get("event") not in
                       ("PDF export","PDF export failed","PDF request","Approval","Workspace action","Superseded","Auto-approved","Discarded")]
     add("user",prompt)
+    # A conceptual question must never prepare, execute, or supersede a
+    # scientific task. Keep it in the same conversation and PDF record.
+    if read_only:
+        try:
+            with st.spinner("Thinking…"):
+                messages=[{"role":"system","content":
+                    "You are GeoWorld, a knowledgeable geoscience assistant. "
+                    "Answer conceptual questions and methodological advice directly. "
+                    "Do not propose or execute computational tasks, ask for an active "
+                    "geological model, or claim that a numerical experiment has run. "
+                    "Clearly distinguish general guidance from verified numerical results. "
+                    "If a question needs unavailable scientific evidence, state that limit."
+                }]
+                messages.extend(
+                    {"role":m["role"],"content":m["content"][:1500]}
+                    for m in planning_history[-6:]
+                    if m["role"] in ("user","assistant") and m.get("event") != "Failed"
+                )
+                messages.append({"role":"user","content":prompt[:6000]})
+                answer=client().chat(messages)
+            add("assistant",answer)
+        except Exception as exc:
+            add("assistant",f"Local LLM could not respond: {exc}",event="Failed")
+        return
     supersede_pending()
     try:
         task=None
         with st.spinner("Local model is interpreting your request…"):
             disc_run=next((r for r in reversed(ss.runs) if r.evidence.get("action")=="disc_tomography"),None)
-            decision=plan_request(client(),prompt,planning_history,ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None,disc_evidence=disc_run.evidence if disc_run else None)
+            task_prompt=re.sub(r"^\s*run task:\s*", "", prompt, flags=re.IGNORECASE)
+            decision=plan_request(client(),task_prompt,planning_history,ss.model,ss.run.evidence if ss.run else None,ss.imaging_dir is not None,ss.research_dir is not None,disc_evidence=disc_run.evidence if disc_run else None)
             if decision.action in ("build","edit","benchmark","horizon","image","invert","interpret","research","poststack","disc_tomography"):
                 task=prepare(decision,ss.model,ss.model_dir,ss.imaging_dir,ss.research_dir)
         if decision._retry_after_model:
@@ -257,7 +373,7 @@ st.caption("Describe a geological model, ask a scientific question, or run a ver
 chat,work=st.columns([.94,1.36],gap="large")
 with chat:
     st.subheader("Conversation")
-    st.caption("Type a request or select an example.")
+    st.caption("Ask a question, request a calculation, or select an example. Use Chat only: for a read-only answer, or Run task: to explicitly request a scientific operation.")
     examples=[
         ("GeoFWI: select 5-layer salt model",DISC_MODEL_EXAMPLE),
         ("DISC: generate passive first arrivals",DISC_DATA_EXAMPLE),
