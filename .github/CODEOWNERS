@@ -1,0 +1,35 @@
+
+# GeoWorld Open — Shared Core Ownership
+# Only listed paths require Rebecca's code-owner review.
+
+# Repository governance and security
+/.github/                         @scifiss
+/AGENTS.md                        @scifiss
+/LICENSE                          @scifiss
+/NOTICE                           @scifiss
+/docs/public-private-boundary.md  @scifiss
+
+# World Kernel and scientific contracts
+/src/geoworld_open/world/         @scifiss
+/src/geoworld_open/standard/      @scifiss
+/src/geoworld_open/sdk/           @scifiss
+/src/geoworld_open/specs/         @scifiss
+/src/geoworld_open/engine/        @scifiss
+/src/geoworld_open/conformance/   @scifiss
+
+# Shared scientific execution
+/src/geoworld_open/schema.py      @scifiss
+/src/geoworld_open/workflow.py    @scifiss
+/src/geoworld_open/artifacts.py   @scifiss
+/src/geoworld_open/operators/     @scifiss
+/src/geoworld_open/client/        @scifiss
+
+# Shared package configuration
+/pyproject.toml                   @scifiss
+
+# Core protection tests
+/tests/test_world_kernel.py       @scifiss
+/tests/test_open_core_boundary.py @scifiss
+
+# chenyk1990's local_assistant/ is intentionally not owned here.
+# Independent scientific modules can be self-managed.
